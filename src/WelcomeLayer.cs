@@ -30,6 +30,11 @@ internal sealed class WelcomeLayer : IDisposable {
     LayerVisual dock;
     VectorPen pen;
     LetterMotion text;
+    internal Style PlayStyle { get; set; }
+    SceneVisual custom;
+    bool customComplete;
+    double customStamp=-10;
+    internal bool CustomVideoPlaying {get{return custom!=null&&custom.VideoStarted;}}
     internal string CaptionError="none";
     internal string CaptionFace="none";
 #if OWN_LAYER_TEST
@@ -43,7 +48,26 @@ internal sealed class WelcomeLayer : IDisposable {
     internal int CaptionRuns{get{return text==null?0:text.Count;}}
     internal int Strokes{get{return text==null?0:text.Strokes;}}
     internal void Startup(double elapsed){field.Opacity=(float)Unit(.00,.156,elapsed);}
-    internal void ClockTitle(double pos){if(text!=null)text.At(pos);}
+    internal void ClockTitle(double pos){
+        if(text!=null)text.At(pos);
+        if(custom!=null&&!customComplete&&aim==null)DrawCustom(pos+1.8);
+    }
+    void DrawCustom(double t){
+        if(t-customStamp<.005&&t>=customStamp&&t<Style.Gate+1.8)return;
+        customStamp=t;
+        custom.Frame(t);
+        dock.Opacity=1;
+        if(t<=2.06)ground.Opacity=0;
+        else {
+            ground.Opacity=1;
+            cover.EllipseCenter=new Vector2(.5f,.5f);
+            cover.EllipseRadius=new Vector2(.50f*(float)(H/W),.50f);
+            for(int i=0;i<shield.Length;i++)shield[i].Color=SceneTiming.Sky(t,i/(double)(shield.Length-1));
+        }
+        pen.Pose(W*.5,H*.5,MovieEdge,0,Tint(0xE8F1FE,0xE8F1FE,0,1));
+        pen.Trace(t);
+        if(t>=Style.Gate+1.8)customComplete=true;
+    }
     CompositionRadialGradientBrush cover;
     CompositionColorGradientStop[] shield;
     double W,H,lastPhase;
@@ -71,6 +95,7 @@ internal sealed class WelcomeLayer : IDisposable {
     internal double duration;
     internal double Position {
         get {
+            if(custom!=null)return custom.Seconds;
             if(presenter!=null && (presenter.Failed ||
                (startedAt!=0 && Stopwatch.GetTimestamp()-startedAt>Stopwatch.Frequency/3 && presenter.Stalled)))
                 SystemSurface();
@@ -128,16 +153,16 @@ internal sealed class WelcomeLayer : IDisposable {
             dock.Children.InsertAtTop(pen.visual);
             field.Children.InsertAtBottom(dock);
         }catch(Exception e){VectorError=e.GetType().Name+"_"+e.HResult.ToString("X8");pen=null;}
+        Style choice=PlayStyle;
         try{
             string path=Path.Combine(Path.GetDirectoryName(file),"Welcome.txt");
 #if OWN_LAYER_TEST
             if(!string.IsNullOrEmpty(TextFixture))path=TextFixture;
 #endif
 #if STUDIO
-            var choice=PreviewStyle ?? Style.Read(Path.GetDirectoryName(path));
-#else
-            var choice=Style.Read(Path.GetDirectoryName(path));
+            choice=PreviewStyle??choice;
 #endif
+            if(choice==null)choice=Style.Read(Path.GetDirectoryName(path));
             string where=Path.GetDirectoryName(file);
 #if OWN_LAYER_TEST
             if(!string.IsNullOrEmpty(TextFixture)&&Directory.Exists(Path.Combine(Path.GetDirectoryName(path),"Fonts")))where=Path.GetDirectoryName(path);
@@ -150,6 +175,14 @@ internal sealed class WelcomeLayer : IDisposable {
             Console.WriteLine(e.ToString());
 #endif
             CaptionError=e.GetType().Name+"_"+e.HResult.ToString("X8");}
+        if(choice!=null&&choice.Background!=null){
+            if(pen==null||!choice.Background.Available())throw new InvalidDataException("自定义背景不可用。");
+            custom=new SceneVisual(choice.Background);
+            custom.Attach(compositor,field);
+            width=3840;height=2160;duration=13.6;opened=true;
+            DrawCustom(0);
+            return;
+        }
         player=new MediaPlayer();
         player.AutoPlay=false;
         player.IsMuted=true;
@@ -229,6 +262,7 @@ internal sealed class WelcomeLayer : IDisposable {
     internal bool CueReady {
         get {
             if(!seekDone)return false;
+            if(custom!=null)return custom.Prepared||Stopwatch.GetTimestamp()-cuedAt>Stopwatch.Frequency*1.45;
             if(presenter==null)return true;
             if(!presenter.Failed && presenter.Ready)return true;
             if(!presenter.Failed && Stopwatch.GetTimestamp()-cuedAt<Stopwatch.Frequency/6)return false;
@@ -237,14 +271,17 @@ internal sealed class WelcomeLayer : IDisposable {
         }
     }
     internal void Cue(bool ink){
-        if(ink){cuedAt=Stopwatch.GetTimestamp();seekDone=true;return;}
+        if(ink||custom!=null){cuedAt=Stopwatch.GetTimestamp();seekDone=true;return;}
         // The second opening is the original IDR at slot 108. The surface
         // stays transparent while Media Foundation seeks to that packet.
         seekDone=false;
         player.PlaybackSession.SeekCompleted+=(a,b)=>{seekDone=true;};
         player.PlaybackSession.Position=TimeSpan.FromTicks(18000000);
     }
-    internal void Play(){startedAt=Stopwatch.GetTimestamp();player.Play();}
+    internal void Play(){
+        startedAt=Stopwatch.GetTimestamp();
+        if(custom!=null)custom.Start();else player.Play();
+    }
     internal static double Curve(double q) {
         q=Math.Max(0,Math.Min(1,q));
         return q*q*q*(q*(q*6-15)+10);
@@ -270,6 +307,12 @@ internal sealed class WelcomeLayer : IDisposable {
         if(text!=null)text.Layout(w,h);
         field.Size=frame.Size=new Vector2(w,h);
         if(pen!=null)pen.visual.Size=ground.Size=dock.Size=field.Size;
+        if(custom!=null){
+            custom.Resize(field.Size);
+            if(aim==null){customStamp=-10;DrawCustom(custom.Seconds);}
+            else Blend(lastPhase);
+            return;
+        }
         if(aim==null){
             if(iris==null)return;
             iris.EllipseRadius=new Vector2(.61f*h/w,.61f);
@@ -280,6 +323,7 @@ internal sealed class WelcomeLayer : IDisposable {
     }
     internal void BeginMark(MarkLocator.Match m){
         if(m==null||!HasVector)return;
+        if(custom!=null&&!customComplete)DrawCustom(Style.Gate+1.8);
         aim=m;
         frame.CenterPoint=new Vector3((float)(W*.5),(float)(H*.5),0);
         initial=new Location{x=W*.5,y=H*.5,size=MovieEdge};
@@ -319,12 +363,14 @@ internal sealed class WelcomeLayer : IDisposable {
         // Hide the movie's own borders before scaling it. The first marks
         // are fully exposed while the last stroke is being written.
         double radius=.495*Math.Min(W,H);
+        if(custom==null){
         iris.EllipseRadius=new Vector2((float)(radius/W),(float)(radius/H));
         for(int i=0;i<stops.Length;i++){
             double r=i/(double)(stops.Length-1);
             double outside=Unit(.30,1,r);
             double alpha=(1-preparation*outside)*(1-Unit(Mix(.191,0,outside),Mix(.648,.176,outside),progress));
             stops[i].Color=Color.FromArgb(Byte(255*alpha),255,255,255);
+        }
         }
         double p=Unit(trackStart,.828,progress);
         double vertical=p+.068*4*p*(1-p);
@@ -362,6 +408,7 @@ internal sealed class WelcomeLayer : IDisposable {
     internal void Blend(double progress) {
         lastPhase=progress;
         if(aim!=null){Guided(progress);return;}
+        if(custom!=null){dock.Opacity=(float)(1-Curve(progress));return;}
         if(stops==null) {frame.Opacity=(float)(1-Curve(progress));return;}
         if(preparation>0)dock.Opacity=(float)(1-Curve(progress));
         for(int i=0;i<stops.Length;i++){
@@ -373,6 +420,7 @@ internal sealed class WelcomeLayer : IDisposable {
     }
     public void Dispose(){
         if(target!=null)try{target.Root=null;}catch{}
+        if(custom!=null)custom.Dispose();
         if(presenter!=null)presenter.Dispose();
 #if OWN_LAYER_TEST
         foreach(var letter in Compare)letter.Dispose();

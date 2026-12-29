@@ -1,22 +1,46 @@
-"""Optional read-only check for a local build using the same desktop compiler.
-This compares two in-memory byte sequences. It never changes the binaries.
-Differences are expected on other toolchains, languages and Windows builds.
+"""Compare the original DunGlow ZIP with a local build, without running either.
+Only compiler metadata is normalized in memory. Different toolchains or
+Windows builds can produce different binaries. Personal settings are ignored.
 """
 import argparse
 import hashlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import uuid
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE_SHA = "711e04494129edd1cc27c1080c876a39fe7662f2f4a7a300f322837dd077ced5"
+ARCHIVE_SHA = "4db4bc4d82c583d02f506f826e5ad1e1f6893ab89a3085468794c8b6f91f92b2"
+PREFIX = "DunGlow/"
 PLAYER = "Resources/Glide-Welcome.exe"
-EDITOR = "NightCity.exe"
+EDITOR = "DunGlow.exe"
+PREVIEW = "预览.mp4"
+MOVIE = "Resources/Ink-Stream.mp4"
+ATLAS = "Resources/Studio.frames"
+NOTICES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
+GUIDE = "使用说明.txt"
+DEFAULTS = ("Welcome.font", "Welcome.style", "Welcome.txt", GUIDE)
+
+# Independent hashes of the unchanged assets from the verified v1.2.3 ZIP.
+# Only the preview is distribution-only and has no local build output.
+MEDIA = {
+    PREVIEW: "81a75ba910690d63fef724ef4135a54ab251872a6f13b07d0289d1e6abe1e198",
+    MOVIE: "1a5d643eb7fed140e82e0184c7dc07f5f4b621fd84ec31612b0f7d221b0ef4be",
+    ATLAS: "81578f8a82a81ef03868ebaad8b84442887e81e7ace098e5cd1da0a8451afeb2",
+    "Resources/Fonts/round/Face.ttf": "37c49bbb3bd53ae55f04452d29f83fb92a7be8998d563bc990c4d7ddb991ccb0",
+    "Resources/Fonts/round/OFL.txt": "14d28541780d90f6577bb7abcc6f005bf6969614294e75c82abb8758a696ad46",
+    "Resources/Fonts/round/source.txt": "434c9853f7110748101d89f43e7eb03a909d32e9954201b8dbfa51bdb53bc2b1",
+    "Resources/Fonts/tech/Face.ttf": "3183b7eb0b4241476360e2cd8e527868616cc16d3ce332c4376505989b772b44",
+    "Resources/Fonts/tech/OFL.txt": "564ce565c371c5e5bbf286006565a7c9aa55a9f56e7ca58d56e05d649dd61a72",
+    "Resources/Fonts/tech/source.txt": "3800182af8b9db9a08377dcbc9a25ff110c82745f34fcbaecb36e737b3fc684f",
+}
 
 
-def fingerprint(data):
-    return hashlib.sha256(data).hexdigest().upper()
+def fingerprint(stream):
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(chunk)
+    return digest.hexdigest()
 
 
 def canonical(data, player=None):
@@ -35,8 +59,11 @@ def canonical(data, player=None):
     data = data[:pe+8] + bytes(4) + data[pe+12:]
     data = data.replace(match[1], bytes(36)).replace(guid, bytes(16))
     if player is not None:
-        # Verify the launcher's embedded player hash before comparison.
-        digest = fingerprint(player)
+        # Require both copies of the launcher to reference the actual media.
+        for name in (MOVIE, ATLAS):
+            if MEDIA[name].upper().encode("utf-16-le") not in data:
+                raise ValueError(f"Editor does not reference {name}")
+        digest = hashlib.sha256(player).hexdigest().upper()
         hits = 0
         for enc in ("utf-16-le", "ascii"):
             stamp = digest.encode(enc)
@@ -47,30 +74,64 @@ def canonical(data, player=None):
     return data
 
 
+def compare(archive):
+    app = ROOT / "app"
+    expected = {PREFIX + name for name in (PLAYER, EDITOR, *MEDIA, *NOTICES)}
+    expected.update(PREFIX + "Resources/" + name for name in DEFAULTS)
+    folders = {str(p) + "/" for name in expected for p in PurePosixPath(name).parents if p.parts}
+    names = archive.namelist()
+    if len(names) != len(set(names)) or set(names) - folders != expected:
+        raise ValueError("Expected exactly the 17 public files in DunGlow/, without duplicates")
+    print("PASS archive SHA-256 and public file list")
+
+    for name, digest in MEDIA.items():
+        with archive.open(PREFIX + name) as asset:
+            if fingerprint(asset) != digest:
+                raise ValueError(f"Different release media in {name}")
+        if name != PREVIEW:
+            with (app / name).open("rb") as asset:
+                if fingerprint(asset) != digest:
+                    raise ValueError(f"Different local media in {name}")
+    print("PASS videos, frame cache, fonts and font notices match v1.2.3")
+
+    for name in NOTICES:
+        # The checkout may use LF or CRLF for these two text files.
+        source = (ROOT / name).read_bytes()
+        if (app / name).read_bytes() != source or (
+            archive.read(PREFIX + name).replace(b"\r\n", b"\n") != source.replace(b"\r\n", b"\n")
+        ):
+            raise ValueError(f"Different {name}")
+    for file in DEFAULTS:
+        # A rebuild preserves existing local Welcome.* preferences. Validate
+        # the public package against the factory defaults in the checkout.
+        name = "Resources/" + file
+        source = (ROOT / "defaults" / file).read_bytes()
+        if archive.read(PREFIX + name) != source or (file == GUIDE and (app / name).read_bytes() != source):
+            raise ValueError(f"Different {name}")
+    print("PASS licenses, guide and factory settings match this checkout")
+
+    released_player = archive.read(PREFIX + PLAYER)
+    built_player = (app / PLAYER).read_bytes()
+    if canonical(released_player) != canonical(built_player):
+        raise ValueError(f"Different build of {PLAYER}. Compare compiler and OS versions.")
+    print(f"PASS {PLAYER} matches after accounting for build metadata")
+    published = canonical(archive.read(PREFIX + EDITOR), released_player)
+    local = canonical((app / EDITOR).read_bytes(), built_player)
+    if published != local:
+        raise ValueError(f"Different build of {EDITOR}. Compare compiler and OS versions.")
+    print(f"PASS {EDITOR} matches after verifying embedded player and media hashes")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("zip", type=Path, help="NightCity-Lucy-1.2.3-Win64.zip")
+    parser.add_argument("zip", type=Path, help="DunGlow-1.3.0-Win64.zip")
     args = parser.parse_args()
-    if fingerprint(args.zip.read_bytes()).lower() != ARCHIVE_SHA:
-        raise ValueError("Expected the original v1.2.3 archive")
-    with ZipFile(args.zip) as archive:
-        def release(name):
-            return archive.read("NightCity Lucy/" + name)
-
-        def built(name):
-            return (ROOT / "app" / name).read_bytes()
-
-        for name in ("Resources/Ink-Stream.mp4", "Resources/Studio.frames"):
-            if fingerprint(built(name)) != fingerprint(release(name)):
-                raise ValueError(f"Different media in {name}")
-            print(f"PASS {name} matches exactly")
-
-        for name in (PLAYER, EDITOR):
-            published = canonical(release(name), release(PLAYER) if name == EDITOR else None)
-            local = canonical(built(name), built(PLAYER) if name == EDITOR else None)
-            if published != local:
-                raise ValueError(f"Different build of {name}. Compare compiler and OS versions.")
-            print(f"PASS {name} matches after accounting for build metadata")
+    with args.zip.open("rb") as source:
+        if fingerprint(source) != ARCHIVE_SHA.lower():
+            raise ValueError("Expected the original DunGlow v1.3.0 archive")
+        source.seek(0)
+        with ZipFile(source) as archive:
+            compare(archive)
 
 
 if __name__ == "__main__":

@@ -16,8 +16,9 @@ internal sealed class WatchProblem:IOException {
 }
 
 internal sealed class LoginEntry {
-    internal const string Name="NightCity Lucy.lnk";
-    const string Description="NightCity Lucy | Codex 开屏监听";
+    internal const string Name="DunGlow.lnk";
+    const string Description="DunGlow | Codex 开屏监听";
+    const string OldName="NightCity Lucy.lnk",OldDescription="NightCity Lucy | Codex 开屏监听";
     readonly string program,folder;
     internal readonly string Link;
     internal LoginEntry(string startup,string launcher){
@@ -34,23 +35,46 @@ internal sealed class LoginEntry {
     static void Set(object link,string key,string value){
         link.GetType().InvokeMember(key,BindingFlags.SetProperty,null,link,new object[]{value});
     }
-    bool Shortcut(string path,bool write){
+    static bool WithLink(string path,Func<object,bool> action){
         object shell=null,link=null;
         try{
             shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
             link=shell.GetType().InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{path});
-            if(write){
-                Set(link,"TargetPath",program);
-                Set(link,"WorkingDirectory",Path.GetDirectoryName(program));
-                Set(link,"Arguments","--watch");
-                Set(link,"Description",Description);
-                link.GetType().InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
-                return true;
-            }
-            return string.Equals(Read(link,"TargetPath"),program,StringComparison.OrdinalIgnoreCase)&&
-                string.Equals(Read(link,"WorkingDirectory"),Path.GetDirectoryName(program),StringComparison.OrdinalIgnoreCase)&&
-                Read(link,"Arguments")=="--watch"&&Read(link,"Description")==Description;
+            return action(link);
         }finally{Release(link);Release(shell);}
+    }
+    static bool WatchLink(object link,string target,string description){
+        return string.Equals(Read(link,"WorkingDirectory"),Path.GetDirectoryName(target),StringComparison.OrdinalIgnoreCase)&&
+            Read(link,"Arguments")=="--watch"&&Read(link,"Description")==description;
+    }
+    bool Shortcut(string path,bool write){
+        return WithLink(path,delegate(object link){
+            if(!write)return string.Equals(Read(link,"TargetPath"),program,StringComparison.OrdinalIgnoreCase)&&
+                WatchLink(link,program,Description);
+            Set(link,"TargetPath",program);
+            Set(link,"WorkingDirectory",Path.GetDirectoryName(program));
+            Set(link,"Arguments","--watch");
+            Set(link,"Description",Description);
+            link.GetType().InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
+            return true;
+        });
+    }
+    // The old and new launchers share a mutex but have different Startup
+    // names. A surviving 1.2 shortcut could win the next sign-in race.
+    // Inspect only its metadata. Never run, rewrite or remove its target.
+    internal void CheckMigration(){
+        bool old;
+        try{
+            var info=new FileInfo(Path.Combine(folder,OldName));
+            if(!info.Exists||info.Length>65536||(info.Attributes&FileAttributes.ReparsePoint)!=0)return;
+            old=WithLink(info.FullName,delegate(object link){
+                string target=Read(link,"TargetPath");
+                return Path.IsPathRooted(target)&&
+                    string.Equals(Path.GetFileName(target),"NightCity.exe",StringComparison.OrdinalIgnoreCase)&&
+                    WatchLink(link,target,OldDescription);
+            });
+        }catch{return;} // An unreadable or unrelated file does not establish ownership.
+        if(old)throw new WatchProblem("请先在旧版托盘选择「停用监听并移除自启」。旧版已删除时，请检查启动文件夹中的 NightCity Lucy.lnk。");
     }
     // 0 absent, 1 ours, -1 a different entry or a location we cannot verify.
     internal int State(){
@@ -72,10 +96,11 @@ internal sealed class LoginEntry {
     internal void Change(bool enable){
         int state=State();
         if(state<0)throw new WatchProblem("同名启动项来自其他位置，已保留原文件。");
+        if(enable)CheckMigration();
         if(enable==(state==1))return;
         if(!enable){File.Delete(Link);return;}
         if(!File.Exists(program)||!Directory.Exists(folder))throw new WatchProblem("启动程序或登录目录不可用。");
-        string temp=Path.Combine(folder,"NightCity-Lucy-"+Guid.NewGuid().ToString("N")+".lnk");
+        string temp=Path.Combine(folder,"DunGlow-"+Guid.NewGuid().ToString("N")+".lnk");
         if(File.Exists(temp))throw new IOException();
         try{
             Shortcut(temp,true);
@@ -158,7 +183,7 @@ internal static class WatchControl {
             }
             if(Active&&Connected)return;
             if(Active)Stop();
-            if(p.HasExited&&p.ExitCode==11)throw new WatchProblem("其他目录的 Lucy 正在监听，请先从托盘退出。");
+            if(p.HasExited&&p.ExitCode==11)throw new WatchProblem("其他目录的 DunGlow 或 NightCity Lucy 正在监听。请先在原程序托盘选择「停用监听并移除自启」。");
             throw new WatchProblem("未连接到 Windows 启动记录。请检查事件日志服务。");
         }
     }
@@ -175,7 +200,8 @@ internal static class WatchControl {
                 var item=Entry();
                 int entry=item.State();
                 bool wasActive=Active,autostart=(target&Login)!=0;
-                if(entry<0&&autostart)throw new WatchProblem("已有其他目录的启动项，请先在原目录停用。");
+                if(entry<0&&autostart)throw new WatchProblem("已有同名的 DunGlow.lnk。若来自其他目录，请先在原程序托盘选择「停用监听并移除自启」。");
+                if(autostart||(!wasActive&&(target&Watch)!=0))item.CheckMigration();
                 try{
                     if((target&Watch)!=0)Start();
                     if(entry>=0&&autostart!=(entry==1))item.Change(autostart);
@@ -195,7 +221,11 @@ internal static class WatchControl {
     internal static int Command(string action){
         try{
             switch(action){
-                case "--watch":return WatchTray.Run();
+                case "--watch":
+#if !TEST_HOST
+                    Entry().CheckMigration();
+#endif
+                    return WatchTray.Run();
                 case "--enable-watch":Set(Watch|Login);return Command("--check-watch");
                 case "--exit-tray":Stop();return 0;
                 case "--disable-watch":Set(0);return 0;
@@ -207,7 +237,9 @@ internal static class WatchControl {
                     if(!Active)return 20;
                     if(!Connected)return 21;
                     if(Paused)return 22;
-                    if(Entry().State()!=1)return 23;
+                    var item=Entry();
+                    if(item.State()!=1)return 23;
+                    item.CheckMigration();
                     return BlockedByWindows()?24:0;
             }
         }catch{return 25;}

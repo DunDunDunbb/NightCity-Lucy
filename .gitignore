@@ -27,3 +27,8 @@ checks/
 Thumbs.db
 Desktop.ini
 .DS_Store
+*.dunglow
+*.profile
+Playback.state
+.studio-*/
+Star.dismissed

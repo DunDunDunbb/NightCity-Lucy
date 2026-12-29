@@ -58,6 +58,10 @@ public sealed class DockGeometry : IGeometrySource2D, IMarkGeometryInterop {
         return list.ToArray();
     }
     static readonly Point[] source=ReadPoints("motion.json",true);
+    internal static System.Windows.Point TraceSample(int i){
+        var p=source[Math.Max(0,Math.Min(source.Length-1,i))];
+        return new System.Windows.Point(p.x/264.0,p.y/264.0);
+    }
     static readonly Point[] destination=ReadPoints("landing.json",false);
     internal DockGeometry(float p){
         controls=new Point[801];
@@ -158,6 +162,16 @@ internal sealed class VectorPen : IDisposable {
             lines[i].Offset=origin;lines[i].StrokeThickness=d*Mix(1.33/16.5,inkWidth/48.0,thinning);
         }
         pigment.Color=color;
+    }
+    internal void Trace(double seconds){
+        double cap=SceneTiming.Contour(seconds);
+        outline.TrimEnd=(float)cap;
+        for(int i=0;i<marks.Length;i++){
+            double q=SceneTiming.Detail(seconds,i);
+            marks[i].TrimEnd=(float)q;
+            lines[i+1].StrokeThickness=q>.00001?lines[i+1].StrokeThickness:0;
+        }
+        visual.Opacity=(float)SceneTiming.Light(seconds);
     }
     public void Dispose(){
         visual.Dispose();

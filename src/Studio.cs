@@ -17,7 +17,7 @@ using System.Collections.Generic;
 using Shape=System.Windows.Shapes;
 using S=global::Style;
 namespace NightCity.WelcomeDesk {
-internal sealed class Studio:Window {
+internal sealed partial class Studio:Window {
     readonly Grid root;
     readonly StudioSurface film=new StudioSurface();
     readonly StudioSurface type=new StudioSurface();
@@ -26,7 +26,7 @@ internal sealed class Studio:Window {
     readonly Button[] colours=new Button[S.Colours.Length];
     readonly Shape.Ellipse[] rings=new Shape.Ellipse[S.Colours.Length];
     readonly string[] modeKeys={"Pen","Rise","Mist"};
-    readonly string[] sceneKeys={"Ink","Photo"};
+    readonly string[] sceneKeys={"Ink","Photo","Custom"};
     FrameBank bank;
     internal StudioPlayer Trial;
     bool sampleFrame;
@@ -62,7 +62,7 @@ internal sealed class Studio:Window {
     }
     internal Studio(int launchFailure){
         var prof=Stopwatch.StartNew();
-        Title="NightCity · Lucy × Codex";
+        Title="DunGlow  ·  by DunDunDun";
         UseLayoutRounding=true;SnapsToDevicePixels=true;
         FontFamily=new FontFamily("Segoe UI, Microsoft YaHei UI");
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanMinimize;
@@ -87,7 +87,7 @@ internal sealed class Studio:Window {
         try{saved=WelcomeStore.Read();}catch(Exception e){bad=Message(e);saved=new S();canWrite=false;}
         installed=ShareHost.Installed(ShareHost.Family);
         if(!ShareHost.Complete){canWrite=Directory.Exists(ShareHost.Root);bad="动画资源不完整，请重新解压。";}
-        Report(prof,"settings");BuildFonts();Report(prof,"type");BuildTones();Connect();Report(prof,"controls");
+        Report(prof,"settings");BuildFonts();Report(prof,"type");BuildTones();Connect();PersonalControls();Report(prof,"controls");
         try{
             bank=new FrameBank();
             Report(prof,"bank");
@@ -106,7 +106,11 @@ internal sealed class Studio:Window {
             type.Time(StrokePlan.In);
             ContentRendered+=delegate{if(!disposed&&!working)StartType();};
         }
+#if !TEST_HOST
+        // An offscreen test never owns the foreground. Only interactive
+        // rehearsals should end when the user switches windows.
         Deactivated+=delegate{if(Trial!=null)Trial.Cancel();};
+#endif
         Activated+=delegate{
             if(!working&&wired&&watchDraft==watchSaved&&!disposed){
                 RefreshWatch();CheckState();
@@ -116,12 +120,21 @@ internal sealed class Studio:Window {
         Closed+=delegate{
             if(Trial!=null)Trial.Cancel();
             disposed=true;rebuild.Stop();Unhook();
+            pad.StopReplay();film.AttachScene(null);scenes.Dispose();
             if(bank!=null)bank.Dispose();
         };
         StateChanged+=delegate{if(WindowState==WindowState.Minimized)Pause();};
         Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs args){
+            if(busy){Note("请等当前处理完成后再关闭。");args.Cancel=true;return;}
+            if(draft!=null){
+                if(!draft.Same(style)){
+                    var answer=MessageBox.Show(this,"保存刚才的个性化修改吗？","DunGlow",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);
+                    if(answer==MessageBoxResult.Cancel||answer==MessageBoxResult.Yes&&!ApplyDraft(true)){args.Cancel=true;return;}
+                }
+                ClosePage();
+            }
             if(launched||!dirty||working)return;
-            MessageBoxResult choice=MessageBox.Show(this,"要保存刚才的修改吗？","NightCity",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);
+            MessageBoxResult choice=MessageBox.Show(this,"要保存刚才的修改吗？","DunGlow",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);
             if(choice==MessageBoxResult.Cancel||choice==MessageBoxResult.Yes&&!Commit())args.Cancel=true;
         };
         PreviewKeyDown+=OnKey;
@@ -194,7 +207,9 @@ internal sealed class Studio:Window {
         scale.MouseDoubleClick+=delegate{scale.Value=100;};
         input.TextChanged+=delegate{
             if(!wired)return;
-            style.Text=input.Text;CheckState();
+            if(style.Personal.Timed)style.Personal.Greetings[style.Period]=input.Text;
+            else style.Text=input.Text;
+            CheckState();
             if(Valid()){rebuild.Stop();rebuild.Start();}
         };
         input.GotKeyboardFocus+=delegate{Find<Border>("EditBox").BorderBrush=Ink(0x98CCFD);};
@@ -211,7 +226,7 @@ internal sealed class Studio:Window {
             int q=i;
             Btn(modeKeys[i]).Click+=delegate{style.Mode=S.Motions[q];Decorate();Edit(true);};
         }
-        for(int i=0;i<sceneKeys.Length;i++){
+        for(int i=0;i<2;i++){
             int q=i;
             Btn(sceneKeys[i]).Click+=delegate{
                 Pause();style.Scene=S.Entries[q];
@@ -219,7 +234,12 @@ internal sealed class Studio:Window {
                 if(bank!=null)Toggle();
             };
         }
-        Btn("Defaults").Click+=delegate{ShowWatch(0);ShowModel(new S());};
+        Btn("Defaults").Click+=delegate{
+            var p=style.Personal;
+            if((p.Library.Count>0||p.Signature!=null)&&MessageBox.Show(this,
+                "恢复默认会重置背景库和签名。需要保留时，请先导出主题。继续吗？","DunGlow",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            ShowWatch(0);ShowModel(new S());
+        };
         Btn("Save").Click+=delegate{Commit();};
         Btn("Launch").Click+=delegate{BeginLaunch(true);};
     }
@@ -230,6 +250,13 @@ internal sealed class Studio:Window {
         if(Trial!=null){
             if(e.Key==Key.Escape||e.Key==Key.F11)Trial.Cancel();
             e.Handled=true;return;
+        }
+        if(draft!=null){
+            if(busy){e.Handled=true;return;}
+            if(e.Key==Key.Escape){ClosePage();e.Handled=true;}
+            if(e.Key==Key.S&&Keyboard.Modifiers==ModifierKeys.Control){ApplyDraft(true);e.Handled=true;}
+            if(page==1&&e.Key==Key.Z&&Keyboard.Modifiers==ModifierKeys.Control){pad.Undo();e.Handled=true;}
+            return;
         }
         if(e.Key==Key.F11&&!working){BeginTrial();e.Handled=true;return;}
         if(e.Key==Key.Escape&&wide){Enlarge(false);e.Handled=true;}
@@ -242,8 +269,9 @@ internal sealed class Studio:Window {
     void ShowModel(S next){
         wired=false;Pause();rebuild.Stop();
         style=next;
+        if(style.Personal.Timed)style.PreviewPeriod=SceneProfile.Period(DateTime.Now);
         fonts.SelectedIndex=Array.IndexOf(S.Fonts,style.Font);EnsureFont(fonts.SelectedIndex);
-        input.Text=style.Text;show.IsChecked=style.Visible;quick.IsChecked=style.Quick;
+        input.Text=style.Greeting;show.IsChecked=style.Visible;quick.IsChecked=style.Quick;
         scale.Value=style.Size;
         wired=true;Decorate();Edit(!initial);PreviewStart();
     }
@@ -267,9 +295,17 @@ internal sealed class Studio:Window {
         for(int i=0;i<rings.Length;i++)rings[i].Stroke=i==style.Tone?Ink(S.Swatches[i]):Brushes.Transparent;
         var canvas=Find<Canvas>("Options");
         canvas.Opacity=style.Visible?1:.47;canvas.IsEnabled=style.Visible;
+        bool onlyInk=style.HasInk&&!style.Personal.PairText;
+        input.IsReadOnly=onlyInk;input.Opacity=onlyInk ? .45 : 1;
+        input.ToolTip=onlyInk?"手写签名 → 同时显示欢迎语":null;
+        fonts.IsEnabled=!onlyInk;fonts.Opacity=onlyInk ? .50 : 1;
+        foreach(string key in modeKeys)Btn(key).IsEnabled=!style.HasInk||key=="Pen";
+        DescribeScene();
     }
     bool Valid(){
-        try{WelcomeStore.Validate(style.Text);return style.Shown.Length>0||!style.Visible;}catch(ValidationError){return false;}
+        try{WelcomeStore.Validate(style.Text);WelcomeStore.Validate(style.Greeting);
+            return (style.HasCaption||!style.Visible)&&(!style.Personal.Timed||!String.IsNullOrWhiteSpace(style.Greeting));
+        }catch(ValidationError){return false;}
     }
     void Say(string msg,bool error=false){
         var status=Find<TextBlock>("Status");status.Text=msg;status.ToolTip=msg;
@@ -294,14 +330,17 @@ internal sealed class Studio:Window {
         dirty=!saved.Same(style)||watchDraft!=watchSaved;
         bool ok=Valid();
         var count=Find<TextBlock>("Count");
-        count.Text=StringInfo.ParseCombiningCharacters(style.Text).Length+" / 40";
+        count.Text=StringInfo.ParseCombiningCharacters(style.Greeting).Length+" / 40";
         count.Foreground=Ink(ok?0x9CA9BCu:0xFFB99Fu);
         Btn("Rehearse").IsEnabled=ok&&ShareHost.Complete&&!working;
         Btn("Save").IsEnabled=ok&&canWrite&&!working;
         Btn("Launch").IsEnabled=installed&&canWrite&&ok&&ShareHost.Complete&&!working;
         if(!installed)Btn("Launch").ToolTip="当前用户还未安装 Codex 桌面版，可先在这里预览";
         if(!ok){
-            try{WelcomeStore.Validate(style.Text);Say("请输入文字，或关闭欢迎语。",true);}
+            try{
+                WelcomeStore.Validate(style.Greeting);
+                Say(style.Personal.Timed?"请填写当前时段的问候语。":"请输入文字，或关闭欢迎语。",true);
+            }
             catch(ValidationError e){Say(e.Message,true);}
         }
         else if(bad.Length>0)Say(bad,true);
@@ -310,7 +349,7 @@ internal sealed class Studio:Window {
             else if(watchDraft==1)Say("保存后仅在本次登录期间监听。");
             else Say("保存后停止监听，并移除本程序的开机自启。");
         }
-        else if(loginBlocked)Say("开机自启已被 Windows 禁用，请在「启动应用」中允许 NightCity Lucy。",true);
+        else if(loginBlocked)Say("开机自启已被 Windows 禁用，请在「启动应用」中允许 DunGlow。",true);
         else if(!installed)Say("未检测到 Codex 桌面版，可预览和保存。");
         else if(!dirty&&watchSaved==2)Say("已退出监听，下次登录会自动启动。");
         else if(!dirty&&(watchSaved&1)!=0){
@@ -318,7 +357,7 @@ internal sealed class Studio:Window {
             else if(!WatchControl.Connected)Say("正在等待 Windows 启动记录。");
             else Say(watchSaved==3?"正在监听 Codex · 已开启登录自启 · 双击托盘图标打开设置":"正在监听 Codex · 仅本次登录生效");
         }
-        else if(style.Quick)Say(dirty?"保存后生效，按住 Shift 打开设置。":"按住 Shift 打开 NightCity 可返回设置。");
+        else if(style.Quick)Say(dirty?"保存后生效，按住 Shift 打开设置。":"按住 Shift 打开 DunGlow 可返回设置。");
         else if(dirty)Say("有未保存的更改");
         else Say("启动时自动保存当前设置");
     }
@@ -359,7 +398,10 @@ internal sealed class Studio:Window {
         material=-1;sampleFrame=false;poster=true;
         if(bank!=null){
             film.Image=Find<ImageBrush>("PhotoThumb").ImageSource as BitmapSource;
-            film.Time(-1);
+            film.Poster=null;
+            try{film.AttachScene(style.Background);}
+            catch{film.AttachScene(null);Say("背景无法显示，请在「我的背景」中移除后重新添加。",true);}
+            film.Time(style.Background==null?-1:-1.8);
         }
         ShowClock();
     }
@@ -373,6 +415,14 @@ internal sealed class Studio:Window {
         if(bank==null)return;
         int want=Math.Min(End,Math.Max(Begin,local+Begin));
         if(material==want && index==want)return;
+        // No stock frames under a custom scene. Prime only the common
+        // landing frames just before the local vector reaches its full form.
+        if(film.Scene!=null&&want<299){
+            if(want>=286)bank.Get(299);
+            pending=false;index=material=want;
+            film.Transport(index/60.0,playing,immediate&&!playing);
+            film.Time((index-S.Lead)/60.0);ShowClock();return;
+        }
         BitmapSource pic=bank.Get(want);
         if(pic==null&&immediate)pic=bank.Decode(want);
         if(pic==null){pending=true;index=want;return;}
@@ -380,6 +430,7 @@ internal sealed class Studio:Window {
         film.Image=pic;
         film.Poster=softStart&&playing&&want<Begin+10?(Find<ImageBrush>("PhotoThumb").ImageSource as BitmapSource):null;
         film.Transition=1-WelcomeLayer.Curve((want-Begin)/10.0);
+        film.Transport(index/60.0,playing&&!waiting,immediate&&!playing);
         film.Time((index-S.Lead)/60.0);ShowClock();
     }
     void Subscribe(){
@@ -403,7 +454,7 @@ internal sealed class Studio:Window {
             if(waiting){
                 var begin=bank.Get(baseIndex);
                 if(begin!=null || actual.ElapsedMilliseconds>175){
-                    Seek(baseIndex-Begin,true);waiting=false;actual.Restart();
+                    Seek(baseIndex-Begin,true);waiting=false;film.Transport(baseIndex/60.0,true,true);actual.Restart();
                 }
             }else{
                 Seek(slot-Begin,slot>=End);
@@ -413,7 +464,7 @@ internal sealed class Studio:Window {
         if(!drawing&&!playing)Unhook();
     }
     void Pause(){
-        playing=false;waiting=false;actual.Stop();
+        playing=false;waiting=false;actual.Stop();film.Transport(index/60.0,false,false);
         if(softStart){softStart=false;film.Poster=null;film.InvalidateVisual();}
         if(pending&&bank!=null){Seek(index-Begin,true);pending=false;}
         Find<Shape.Path>("PlayMark").Data=Geometry.Parse("M1 1 Q1 -1 3 .4 L14 7 Q16 8 14 9 L3 15.6 Q1 17 1 15 Z");
@@ -424,9 +475,12 @@ internal sealed class Studio:Window {
         if(playing){Pause();return;}
         Find<Shape.Path>("PlayMark").Data=Geometry.Parse("M1,0 h4 v15 h-4 Z M10,0 h4 v15 h-4 Z");
         baseIndex=sampleFrame||index>=End?Begin:index;
-        softStart=poster&&baseIndex==Begin&&Begin==0;
+        softStart=style.Background==null&&poster&&baseIndex==Begin&&Begin==0;
         sampleFrame=poster=false;
-        waiting=true;playing=true;bank.Get(baseIndex);actual.Restart();Subscribe();
+        waiting=film.Scene==null||baseIndex>=299;playing=true;
+        if(waiting)bank.Get(baseIndex);
+        else{Seek(baseIndex-Begin,true);film.Transport(baseIndex/60.0,true,true);}
+        actual.Restart();Subscribe();
     }
     void Enlarge(bool toWide){
         if(wide==toWide||bank==null)return;
@@ -438,7 +492,7 @@ internal sealed class Studio:Window {
         parent.Children.Add(b);
         Find<Grid>("Cinema").Visibility=toWide?Visibility.Visible:Visibility.Collapsed;
         Btn("Expand").ToolTip=toWide?"返回设置":"放大预览";
-        if(toWide)Btn("Return").Focus();else Btn("Expand").Focus();
+        if(IsActive){if(toWide)Btn("Return").Focus();else Btn("Expand").Focus();}
         wide=toWide;
     }
     bool Commit(){
@@ -451,7 +505,7 @@ internal sealed class Studio:Window {
                 RefreshWatch();CheckState();
                 throw new WatchProblem("托盘状态已变更，请重新确认开关。");
             }
-            WelcomeStore.Save(style,prior);
+            S next=scenes.Persist(style);WelcomeStore.Save(next,prior);style=next;
             try{
                 if(adjust)WatchControl.Set(watchDraft);
             }catch{
@@ -462,16 +516,17 @@ internal sealed class Studio:Window {
                 throw;
             }
             saved=style.Copy();RefreshWatch();CheckState();
-            if(!loginBlocked&&watchSaved==0)Say(style.Quick?"已保存。按住 Shift 打开 NightCity 可返回设置。":"已保存");
+            if(style.Background!=null&&film.Scene!=style.Background){Pause();PreviewStart();}
+            if(!loginBlocked&&watchSaved==0)Say(style.Quick?"已保存。按住 Shift 打开 DunGlow 可返回设置。":"已保存");
             return true;
-        }catch(Exception e){Say(Message(e),true);return false;}
+        }catch(Exception e){Say(e is InvalidDataException?Failure(e):Message(e),true);return false;}
     }
     void BeginTrial(){
         if(working||!Btn("Rehearse").IsEnabled||!Valid())return;
         if(rebuild.IsEnabled){Edit(false);if(!Btn("Rehearse").IsEnabled)return;}
         Pause();
         working=true;
-        Btn("Rehearse").Focus();
+        if(IsActive)Btn("Rehearse").Focus();
         root.IsHitTestVisible=false;
         Say("正在准备全屏试播，按 Esc 返回。");
         try{
@@ -487,6 +542,9 @@ internal sealed class Studio:Window {
         }catch{EndTrial(6);}
     }
     void EndTrial(int result){
+#if TEST_HOST
+        Console.WriteLine("Trial result="+result);
+#endif
         Trial=null;working=false;root.IsHitTestVisible=true;CheckState();
         if(result!=0&&result!=3)Say(ShareHost.Result(result),true);
     }
@@ -581,7 +639,7 @@ internal static class StartStudio {
             app.MainWindow=ui;
             return app.Run(ui);
         }catch(Exception){
-            MessageBox.Show("无法打开设置，请将整个文件夹解压到本地后重试。","NightCity",MessageBoxButton.OK,MessageBoxImage.Warning);
+            MessageBox.Show("无法打开设置，请将整个文件夹解压到本地后重试。","DunGlow",MessageBoxButton.OK,MessageBoxImage.Warning);
             return 6;
         }
     }

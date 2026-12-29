@@ -1,39 +1,60 @@
-# NightCity Lucy
+# DunGlow
 
-An unofficial Windows 11 x64 launcher for Codex with a Lucy opening sequence and a customizable handwritten greeting.
+*by DunDunDun*
 
-**[Download Windows 11 x64 · v1.2.3 (86 MiB)](https://github.com/DunDunDunbb/NightCity-Lucy/releases/download/v1.2.3/NightCity-Lucy-1.2.3-Win64.zip)** · [Releases](https://github.com/DunDunDunbb/NightCity-Lucy/releases/latest) · [中文](../README.md)
+DunGlow adds a personal opening to Codex on Windows 11 x64. Start with Lucy's line-art reveal or a photo or video of your own, then watch your signature appear stroke by stroke.
 
-![Compressed preview of the ink reveal, portrait and handwriting](opening.webp)
+**[Download DunGlow v1.3.0 for Windows x64](https://github.com/DunDunDunbb/NightCity-Lucy/releases/download/v1.3.0/DunGlow-1.3.0-Win64.zip)** · [Release notes and checksums](https://github.com/DunDunDunbb/NightCity-Lucy/releases/tag/v1.3.0) · [中文](../README.md)
 
-The web preview loops. The launcher plays the opening once and waits for the Codex window. The ZIP includes a silent 4K60 MP4 with a neutral background at the end to illustrate the handoff.
+![Looping preview of the built-in Lucy opening and handwritten greeting](opening.webp)
 
-## Quick start
+The web preview loops. The ZIP includes a silent 4K60 sample, `预览.mp4`, with a neutral background to illustrate the transition to Codex.
 
-1. Extract the full ZIP to a writable local folder. Keep `Resources` next to `NightCity.exe`. The GitHub source archives are for developers.
-2. Run `NightCity.exe`. The interface is in Simplified Chinese. Edit the greeting, press **F11** to preview, and use **Esc** to return. Preview works without Codex.
-3. To launch, first install and sign in to the Codex Windows desktop app. Click **启动 Codex** in NightCity. To go straight to the opening on future runs, enable **下次直接启动** and click **保存设置**. Hold **Shift** while opening NightCity to return to the settings panel.
+If you like DunGlow, [give it a star on GitHub](https://github.com/DunDunDunbb/NightCity-Lucy). The optional in-app prompt only opens the repository. You can dismiss it for this installation.
 
-## Launch from the Codex icon
+## Get started
 
-Enable **静默监听** for this session or **开机自启** to include future sign-ins, then click **保存设置**. Both are off by default. The shortcut in the current user's Startup folder runs `NightCity.exe --watch` without starting Codex. The original app and its shortcuts stay unchanged.
+1. Extract the entire ZIP to a writable local folder. Open `DunGlow/DunGlow.exe` and keep `Resources` beside it. The interface is in Simplified Chinese.
+2. Edit the greeting, then press **F11** for a full-screen preview and **Esc** to return. Previewing works without Codex. Press **Ctrl+S** to save.
+3. To launch Codex, install and sign in to the Windows desktop app first. Click **启动 Codex** to save and launch. Enable **下次直接启动** and save to skip settings next time. Hold **Shift** while opening DunGlow to return to settings.
 
-Fully quit Codex and launch it from its normal icon. The tray app subscribes to Windows AppModel startup events for the Codex desktop package and waits for the new main process to own the foreground. Returning to an existing window does not replay the opening. Double-click the moon icon for settings. Right-click for pause, resume or exit. Choose **停用监听并移除自启** before moving or deleting the folder. If the tray icon does not appear after login, check the Windows Startup Apps list.
+## Make it yours
 
-To upgrade, turn off the old listener and its login shortcut using **停用监听并移除自启**, close the settings panel and extract the new ZIP to a separate folder. Before launching it, you can copy `Welcome.txt`, `Welcome.font` and `Welcome.style` from the old `Resources` folder. Enable the new listener if desired.
+![DunGlow settings with the opening preview and greeting controls](studio.png)
 
-## Customization
+| Control | What to try |
+| --- | --- |
+| **线稿显色** / **冰蓝原画** | Preview the line-art reveal (6.38 seconds) or portrait (4.58 seconds). Both use the original silent 4K60 footage. Actual timing depends on Codex and your hardware. |
+| **欢迎语** | Type one line of up to 40 characters. Choose from ten fonts, five colors and three animations. Press **Enter** in the text box to replay the greeting. |
+| **手写签名** | Draw with a mouse or pen and click **回放笔迹** to replay your strokes in order and at their relative speeds. Leave **启用手写签名** on and select **同时显示欢迎语** to show text alongside the signature. |
+| **我的背景** | Add up to six local JPG, PNG or MP4 files. DunGlow keeps up to the first 4.1 seconds of video as a muted clip and uses a still image if playback cannot start. Your originals stay intact. |
+| **背景库 → 随机播放** | Turn on shuffle, then check at least two backgrounds. With two or more available, shuffle skips the last one played. Previews use the selected scene. |
+| **播放设置 → 分时问候** | Write a greeting for each local time slot. They start at 05:00, 11:00, 17:00 and 23:00. |
+| **播放设置 → 播放频率** | Choose **每次启动** for every launch or **每天首次** for once per local day. Previews do not count. |
 
-Choose the line-art opening (about 6.38 seconds in preview) or the portrait opening (about 4.58 seconds), ten type choices, five colors and three motion styles. Actual timing depends on when Codex is ready. The line-art sequence reveals the moving shot beneath tracked strokes, with hair, fabric and snow already in motion. The line-art opening uses shared GPU frames when supported, with a system playback fallback. Both openings keep looking for the new-chat mark as the edges dim. For a stationary surface, a high-confidence contour also needs confirmation from the composer position and a stable window. Other conversations fade in without a guessed landing. The tray menu shows the most recent handoff status, held in memory until the tray exits.
+Click **返回预览** to try changes before saving, or **保存并返回** to save immediately.
 
-NightCity Ink includes hand-drawn paths for Latin letters, digits and common punctuation. Chinese characters and other faces use a contour reveal and fill. Space Grotesk and Quicksand are bundled. Other fonts use Windows fonts when available. The 4K60 source is displayed at the resolution and rate supported by your hardware.
+The **连笔签名** font uses DunGlow Ink paths for Latin letters, digits and common punctuation. Chinese characters and other typefaces use an outline and fill. Space Grotesk and Quicksand are included. The remaining fonts depend on Windows.
 
-![NightCity settings with the two opening scenes, a greeting and tray options](studio.png)
+## Keep using the Codex icon
 
-## Local processing
+Enable **静默监听** for this session or **开机自启** for future sign-ins, then click **保存设置**. Both are off by default. The per-user Startup shortcut `DunGlow.lnk` starts only the tray listener. DunGlow leaves Codex and its shortcuts unchanged.
 
-During a launch, the program checks the foreground Codex window's control states and processes window frames in memory for readiness, theme color and logo alignment. These frames may contain visible conversations. They are not stored or transmitted. The editor keeps your settings and previous values in the local `Resources` directory. Share the original ZIP instead of your configured folder.
+Fully quit Codex and reopen it from its usual icon. The listener waits for a new Codex process to come to the foreground. Switching back to an existing window does not replay the opening. If DunGlow cannot locate the new-chat mark reliably, the opening fades out.
 
-This is unsigned, independent software. [Build and verification](BUILD.md) · [MIT license for original code](../LICENSE) · [Artwork, marks and font notices](../THIRD_PARTY_NOTICES.md).
+Double-click the tray icon for settings. Right-click to check the last opening, pause or resume. If the icon is missing after sign-in, check **Settings → Apps → Startup** in Windows.
 
-The MIT license does not extend to character art, video, screenshots, brand assets, or third-party fonts. Their respective rights and notices apply. This project is not affiliated with or endorsed by OpenAI or the rights holders of Cyberpunk: Edgerunners.
+## Share a theme or upgrade
+
+- **Export.** Open **主题与更新 → 主题分享**. Review **all** custom backgrounds and greetings before sharing. The `.dunglow` file includes them even when unused, along with styling and playback preferences. Select **包含手写笔迹** only if you want to include your handwriting, then click **导出主题**. Original file paths, tray, sign-in and direct-launch options stay local.
+- **Check for updates.** Under **主题与更新 → 关于与更新**, click **检查更新** to query GitHub for the latest stable release. DunGlow never downloads or installs an update automatically.
+- **Upgrade.** Before moving or replacing the old folder, right-click its tray icon, select **停用监听并移除自启** and close the settings window. Extract the new ZIP separately. Keep the old folder until you finish migrating.
+- **Restore.** Open **主题与更新 → 主题分享**. Under **从旧版本迁移**, click **迁移设置** and select the old `Resources/Welcome.style`. If you exported a theme, use **导入主题 → 选择文件** instead. Preview, save and re-enable the listener if desired.
+
+## Privacy and credits
+
+The tray listener subscribes to Windows startup events for Codex. During an opening, DunGlow checks the foreground Codex window's controls and processes frames in memory to detect readiness, theme color and the new-chat mark. Frames may contain visible conversations. DunGlow neither saves nor uploads them. Settings, backups, imported media and playback state live in `Resources`. Share the original ZIP to distribute the app.
+
+DunGlow is unsigned, independent software. The AI-generated chibi Lucy artwork is a static app icon. The original opening footage and Codex mark are unchanged. The [MIT license](../LICENSE) covers original code. Character art, video, screenshots, brand assets and third-party fonts have [separate terms](../THIRD_PARTY_NOTICES.md). This project is unaffiliated with OpenAI and the rights holders of *Cyberpunk: Edgerunners* and has no endorsement from them.
+
+[Build and verification](BUILD.md) · [Report an issue](https://github.com/DunDunDunbb/NightCity-Lucy/issues)

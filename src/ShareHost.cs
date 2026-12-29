@@ -5,11 +5,13 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Reflection;
-[assembly:AssemblyTitle("NightCity")]
-[assembly:AssemblyProduct("NightCity · Lucy")]
-[assembly:AssemblyDescription("NightCity · Windows 开屏预览与个性化")]
-[assembly:AssemblyVersion("1.2.3.0")]
-[assembly:AssemblyFileVersion("1.2.3.0")]
+[assembly:AssemblyTitle("DunGlow")]
+[assembly:AssemblyProduct("DunGlow by DunDunDun")]
+[assembly:AssemblyCompany("DunDunDun")]
+[assembly:AssemblyCopyright("© 2026 DunDunDun")]
+[assembly:AssemblyDescription("DunGlow · Codex 开屏个性化")]
+[assembly:AssemblyVersion("1.3.0.0")]
+[assembly:AssemblyFileVersion("1.3.0.0")]
 
 namespace NightCity.WelcomeDesk {
 internal static class ShareHost {
@@ -75,7 +77,7 @@ internal static class ShareHost {
     internal static bool CanShow(){return Authentic(Sheet,FileStamps.Atlas);}
     internal static bool CanSet(){return Normal(Player)&&Normal(Stream)&&Directory.Exists(Root);}
     internal static string Hint(bool complete,bool installed){
-        if(!complete)return "请完整解压，保留 NightCity.exe 旁的 Resources 文件夹。";
+        if(!complete)return "请完整解压，保留 DunGlow.exe 旁的 Resources 文件夹。";
         if(!installed)return "未检测到支持的 Codex 桌面版。仍可观看 4K 样片。";
         return "打开 Codex 时会保存设置。空白新对话支持图标对齐。";
     }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Text;
 using System.IO;
 using System.Windows;
@@ -33,7 +33,7 @@ internal sealed class FrameBank:IDisposable {
             }
         }
         for(int i=0;i<tag.Length;i++)tag[i]=-1;
-        worker=new Thread(Feed);worker.Name="NightCity Preview";worker.IsBackground=true;
+        worker=new Thread(Feed);worker.Name="DunGlow Preview";worker.IsBackground=true;
         worker.SetApartmentState(ApartmentState.MTA);worker.Start();
         }catch{source.Dispose();changed.Dispose();throw;}
     }
@@ -88,7 +88,7 @@ internal sealed class FrameBank:IDisposable {
         if(worker.Join(280))changed.Dispose();
     }
 }
-internal sealed class StudioSurface:FrameworkElement {
+internal sealed partial class StudioSurface:FrameworkElement {
     internal double Clock=StrokePlan.Still;
     internal bool Demo;
     internal StrokePlan Plan;
@@ -117,7 +117,8 @@ internal sealed class StudioSurface:FrameworkElement {
         double radius=Round?11:0;
         var box=new Rect(0,0,w,h);
         dc.PushClip(new RectangleGeometry(box,radius,radius));
-        if(Image!=null)dc.DrawImage(Image,box);
+        if(Scene!=null)DrawScene(dc,box);
+        else if(Image!=null)dc.DrawImage(Image,box);
         if(Poster!=null&&Transition>.001){dc.PushOpacity(Transition);dc.DrawImage(Poster,box);dc.Pop();}
         if(Plan!=null&&Clock>=StrokePlan.In&&Clock<StrokePlan.Out){
             var z=Plan.Place(w,h,Demo);

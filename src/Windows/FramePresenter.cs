@@ -71,20 +71,44 @@ internal sealed class FramePresenter : IDisposable {
             return at!=0 && Stopwatch.GetTimestamp()-at>Stopwatch.Frequency/4;
         }
     }
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    delegate void UploadPixels(IntPtr self,IntPtr target,uint subresource,IntPtr box,IntPtr data,uint pitch,uint depth);
+    internal void StartStill(Compositor c,System.Windows.Media.Imaging.BitmapSource src){
+        var b=new System.Windows.Media.Imaging.FormatConvertedBitmap(src,System.Windows.Media.PixelFormats.Bgra32,null,0);
+        int w=b.PixelWidth,h=b.PixelHeight;
+        byte[] pixels=new byte[checked(w*h*4)];b.CopyPixels(pixels,w*4,0);
+        StartCore(c,null,(uint)w,(uint)h,pixels);
+    }
     internal void Start(Compositor compositor,MediaPlayer source){
+        StartCore(compositor,source,3840,2160,null);
+    }
+    void StartCore(Compositor compositor,MediaPlayer source,uint width,uint height,byte[] pixels){
         player=source;
         IntPtr factory=IntPtr.Zero,com=IntPtr.Zero,surf=IntPtr.Zero,wrap=IntPtr.Zero;
         try{
             uint level;
-            Check(D3D11CreateDevice(IntPtr.Zero,1,IntPtr.Zero,0x20,IntPtr.Zero,0,7,out gpu,out level,out context));
+            int hr=D3D11CreateDevice(IntPtr.Zero,1,IntPtr.Zero,0x20,IntPtr.Zero,0,7,out gpu,out level,out context);
+            if(hr<0&&pixels!=null)hr=D3D11CreateDevice(IntPtr.Zero,5,IntPtr.Zero,0x20,IntPtr.Zero,0,7,out gpu,out level,out context);
+            Check(hr);
             Guid id=new Guid("50c83a1c-e072-4c48-87b0-3630fa36a6d0");
             Check(CreateDXGIFactory2(0,ref id,out factory));
             // IDXGIFactory2::CreateSwapChainForComposition, format BGRA8, opaque.
-            var d=new Desc{width=3840,height=2160,format=87,samples=1,usage=0x20|0x10,count=3,swap=3,alpha=3};
+            var d=new Desc{width=width,height=height,format=87,samples=1,usage=0x20|0x10,count=3,swap=3,alpha=3};
             Check(Method<ForComposition>(factory,24)(factory,gpu,ref d,IntPtr.Zero,out chain));
             present=Method<Present>(chain,8);
             Check(((Interop)(object)compositor).CreateCompositionSurfaceForSwapChain(chain,out com));
             Surface=(ICompositionSurface)Marshal.GetObjectForIUnknown(com);
+            var textureID=new Guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
+            Check(Method<GetBuffer>(chain,9)(chain,0,ref textureID,out output));
+            if(pixels!=null){
+                var pin=GCHandle.Alloc(pixels,GCHandleType.Pinned);
+                try{
+                    Method<UploadPixels>(context,48)(context,output,0,IntPtr.Zero,pin.AddrOfPinnedObject(),width*4,0);
+                    Check(present(chain,0,0));Ready=true;
+                }finally{pin.Free();}
+                return;
+            }
+            copy=Method<Copy>(context,47);
             id=new Guid("cafcb56c-6ac3-4889-bf47-9e23bbd260ec");
             // A keyed mutex lets MediaPlayer hand the decoded image to this device
             // without reading the 32 MiB image back through system memory.
@@ -94,9 +118,6 @@ internal sealed class FramePresenter : IDisposable {
             Check(Marshal.QueryInterface(upload,ref qi,out key));
             enter=Method<Acquire>(key,8);exit=Method<Unlock>(key,9);
             Check(Marshal.QueryInterface(upload,ref id,out surf));
-            var textureID=new Guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
-            Check(Method<GetBuffer>(chain,9)(chain,0,ref textureID,out output));
-            copy=Method<Copy>(context,47);
             Check(CreateDirect3D11SurfaceFromDXGISurface(surf,out wrap));
             transfer=(IDirect3DSurface)Marshal.GetObjectForIUnknown(wrap);
             player.IsVideoFrameServerEnabled=true;

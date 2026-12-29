@@ -265,11 +265,12 @@ internal sealed partial class WelcomePlayer : NativeWindow {
     bool Place() {
         int x=bench?SystemInformation.VirtualScreen.Left-box.Width-320:box.x;
         int y=bench?0:box.y;
-        CreateHandle(new CreateParams{Caption="NightCity · Welcome",
+        CreateHandle(new CreateParams{Caption="DunGlow · Welcome",
             Style=unchecked((int)0x80000000),ExStyle=NoBuffer|NonActivating|Tool|Layer,
             X=x,Y=y,Width=box.Width,Height=box.Height});
         if(!SetLayeredWindowAttributes(Handle,0,255,2))return false;
         film=new WelcomeLayer();
+        film.PlayStyle=options;
         film.Init(Handle,box.Width,box.Height,Path.Combine(root,Master),true,options.Scene=="ink");
         if(!Guard() || !SetWindowPos(Handle,new IntPtr(bench?-2:-1),x,y,box.Width,box.Height,0x210))return false;
         Box actual;
@@ -434,7 +435,7 @@ internal sealed partial class WelcomePlayer : NativeWindow {
     void Play(){
         // Do not traverse the app's UI tree while the line art is being drawn.
         // Guard still tracks window identity, size and focus on every iteration.
-        if(options.Scene!="ink")checker=Worker(CheckUI);
+        if(!options.FromBeginning)checker=Worker(CheckUI);
         if(!Place()){Abort("placement-failed",3);return;}
         if(bench){Directory.CreateDirectory("checks");observer=Worker(MeasureSurface);}
         double load=Now;
@@ -446,7 +447,7 @@ internal sealed partial class WelcomePlayer : NativeWindow {
         }
         if(film.CaptionError!="none"){Abort("caption-failed",17);return;}
         if(film.width!=3840 || film.height!=2160 || Math.Abs(film.duration-Runtime)>.04){Abort("invalid-media",4);return;}
-        film.Cue(options.Scene=="ink");
+        film.Cue(options.FromBeginning);
         double seeking=Now;
         while(!film.CueReady){
             Application.DoEvents();
@@ -584,6 +585,16 @@ internal sealed partial class WelcomePlayer : NativeWindow {
         Directory.SetCurrentDirectory(root);
         if(!File.Exists(Master))return 4;
         options=Style.Read(root);
+        // Use one local day for the greeting, the daily gate and the completed launch.
+        DateTime launched=DateTime.Now;
+        if(!bench&&!test){
+            var policy=OpeningPolicy.Read(root);
+            if(!policy.Due(options.Personal,launched)){
+                LandingStatus.Report(root,LandingStatus.Today);
+                return 0; // The caller already launched Codex. Do not create a window.
+            }
+            options=policy.Resolve(options,launched,new Random());
+        }
         bool started=false;
         try{
             if(recordStart){
@@ -612,7 +623,10 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             afterSide=after&&ReachesApp(SideTarget);afterEdit=after&&ReachesApp(state.edit);
             exitMs=(Qpc-closedQ)*1000;
             if(!bench && code==0 && (!before||!after||!afterEdit))Abort("handoff-unverified",8);
-            if(started)LandingStatus.Report(root,Outcome());
+            if(started){
+                LandingStatus.Report(root,Outcome());
+                OpeningPolicy.SaveIfComplete(root,options,launched,code==0&&result=="live-completed");
+            }
             if(test)try{Log();}catch {code=7;}
             if(film!=null)film.Dispose();
             if(observer!=null)observer.Join(500);

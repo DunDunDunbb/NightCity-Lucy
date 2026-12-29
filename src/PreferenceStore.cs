@@ -1,4 +1,4 @@
-﻿// Standalone NightCity welcome-message preferences, Windows 11 / .NET Framework 4.8.
+// Standalone NightCity welcome-message preferences, Windows 11 / .NET Framework 4.8.
 using System;
 using System.IO;
 using System.Text;
@@ -55,7 +55,7 @@ internal static class WelcomeStore {
         if((flag&0x450)!=0)throw new UnsafeLocation();
         return true;
     }
-    static byte[] Bytes(string file,int max=MaxBytes+5) {
+    static byte[] Bytes(string file,int max=SceneProfile.Limit) {
         if(!PlainFile(file))return null;
         // OPEN_REPARSE_POINT and a handle-level check also reject hard links.
         using(var h=CreateFileW(file,0x80000000,1,IntPtr.Zero,3,0x00200000,IntPtr.Zero)){
@@ -126,17 +126,35 @@ internal static class WelcomeStore {
             if(own)try{if(PlainFile(tmp))File.Delete(tmp);}catch(IOException){}
         }
     }
+    // Migration is explicit. A damaged source must not silently become a
+    // default theme or turn its own launch shortcuts on for the recipient.
+    internal static Style ReadForTransfer(string dir){
+        var raw=Bytes(Path.Combine(dir,Style.FileName),MaxBytes+5);
+        var key=Bytes(Path.Combine(dir,"Welcome.font"),MaxBytes+5);
+        var caption=Bytes(Path.Combine(dir,"Welcome.txt"),MaxBytes+5);
+        if(raw==null||key==null||caption==null)throw new InvalidDataException("旧版设置不完整，请选择原 Resources 文件夹里的 Welcome.style。");
+        string txt=Plain.GetString(raw).TrimStart('\uFEFF').Replace("\r\n","\n").TrimEnd('\n');
+        var model=Style.Parse(txt);
+        model.Font=Plain.GetString(key).TrimStart('\uFEFF').Trim().ToLowerInvariant();
+        if(model.Write()!=txt||!Style.ValidFont(model.Font))throw new InvalidDataException("旧版样式或字体设置无法识别。");
+        model.Text=Decode(caption);
+        var profile=Bytes(Path.Combine(dir,SceneProfile.FileName));
+        if(profile!=null&&profile.Length==0)throw new InvalidDataException("旧版主题已损坏。");
+        model.Personal=SceneProfile.Decode(profile,dir);
+        return model;
+    }
     internal static Style Read(){
         using(var m=Lock())try {
             CheckFolder();
-            var raw=Bytes(Path.Combine(Folder,Style.FileName));
+            var raw=Bytes(Path.Combine(Folder,Style.FileName),MaxBytes+5);
             var style=Style.Parse(raw==null?"":Plain.GetString(raw).TrimStart('\uFEFF'));
-            var key=Bytes(Choice);
+            var key=Bytes(Choice,MaxBytes+5);
             string id=key==null?"signature":Plain.GetString(key).TrimStart('\uFEFF').Trim().ToLowerInvariant();
             style.Font=Style.ValidFont(id)?id:"signature";
-            string text=Decode(Bytes(Current));
+            string text=Decode(Bytes(Current,MaxBytes+5));
             style.Text=text;
-            if(text==""){style.Visible=false;}
+            style.Personal=SceneProfile.Decode(Bytes(Path.Combine(Folder,SceneProfile.FileName)),Folder);
+            if(text==""&&!style.Personal.UseInk&&!style.Personal.Timed)style.Visible=false;
             return style;
         }finally{m.ReleaseMutex();}
     }
@@ -145,31 +163,44 @@ internal static class WelcomeStore {
         try{if(m.WaitOne(2100))return m;}catch(AbandonedMutexException){return m;}
         m.Dispose();throw new IOException("正在保存另一份设置，请稍后再试。");
     }
+    static void Restore(string path,byte[] original,byte[] applied){
+        if(Same(original,applied))return;
+        if(original!=null)Put(path,applied,original);
+        else if(Same(Bytes(path),applied))File.Delete(path);
+    }
     internal static void Save(Style next,Style expected){
         Validate(next.Text);
-        if(next.Shown.Length==0 && next.Visible)throw new ValidationError("填入一行文字，或关闭欢迎语。");
+        next.Personal.Validate();
+        if(next.Scene=="custom"&&next.Background==null)throw new ValidationError("请先选择背景。");
+        if(!next.HasCaption && next.Visible)throw new ValidationError("填入一行文字，或关闭欢迎语。");
         if(!Style.ValidFont(next.Font))throw new ValidationError("请选择字体。");
         if(!Style.Parse(next.Write()).Write().Equals(next.Write()))throw new ValidationError("请重新选择样式。");
         using(var m=Lock())try{
             CheckFolder();
-            var paths=new[]{Current,Choice,Path.Combine(Folder,Style.FileName)};
-            var data=new[]{Plain.GetBytes(next.Text),Plain.GetBytes(next.Font),Plain.GetBytes(next.Write())};
-            byte[][] original=new byte[3][],backups=new byte[3][];
-            for(int i=0;i<3;i++){
-                original[i]=Bytes(paths[i]);
-                backups[i]=Bytes(paths[i]+".bak");
+            var paths=new[]{Current,Choice,Path.Combine(Folder,Style.FileName),Path.Combine(Folder,SceneProfile.FileName)};
+            var data=new[]{Plain.GetBytes(next.Text),Plain.GetBytes(next.Font),Plain.GetBytes(next.Write()),next.Personal.Encode()};
+            byte[][] original=new byte[paths.Length][],backups=new byte[paths.Length][];
+            for(int i=0;i<paths.Length;i++){
+                original[i]=Bytes(paths[i],i==3?SceneProfile.Limit:MaxBytes+5);
+                backups[i]=Bytes(paths[i]+".bak",i==3?SceneProfile.Limit:MaxBytes+5);
             }
             if(expected!=null&&!expected.Same(Read()))throw new IOException("设置已在另一个窗口中更新，请重新载入。");
-            for(int i=0;i<3;i++)
-                if(original[i]!=null&&!Same(original[i],data[i]))Put(paths[i]+".bak",backups[i],original[i]);
-            int k=0;
-            try{for(;k<3;k++)Put(paths[k],original[k],data[k]);}
-            catch{
-                for(int j=k-1;j>=0;j--){
-                    if(Same(original[j],data[j]))continue;
-                    if(original[j]!=null)Put(paths[j],data[j],original[j]);
-                    else if(Same(Bytes(paths[j]),data[j]))File.Delete(paths[j]);
-                }
+            if(original[3]==null&&next.Personal.Same(new SceneProfile()))data[3]=null;
+            bool changed=false;
+            for(int i=0;i<paths.Length;i++)if(!Same(original[i],data[i]))changed=true;
+            if(!changed)return;
+            // All existing files in the backup represent one generation.
+            // A failed write restores both the old settings and old backups.
+            int b=0,k=0;
+            try{
+                for(;b<paths.Length;b++)if(original[b]!=null)
+                    Put(paths[b]+".bak",backups[b],original[b]);
+                for(;k<paths.Length;k++)Put(paths[k],original[k],data[k]);
+            }catch{
+                for(int j=k-1;j>=0;j--)
+                    Restore(paths[j],original[j],data[j]);
+                for(int j=b-1;j>=0;j--)if(original[j]!=null)
+                    Restore(paths[j]+".bak",backups[j],original[j]);
                 throw;
             }
         }finally{m.ReleaseMutex();}

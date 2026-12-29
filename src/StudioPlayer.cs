@@ -53,7 +53,7 @@ internal sealed class StudioPlayer:NativeWindow {
             }
             complete(result);
         });
-        thread.IsBackground=true;thread.Name="NightCity full-size preview";
+        thread.IsBackground=true;thread.Name="DunGlow full-size preview";
         thread.SetApartmentState(ApartmentState.STA);thread.Start();
     }
     static void Pump(){Application.DoEvents();Thread.Sleep(4);}
@@ -67,13 +67,13 @@ internal sealed class StudioPlayer:NativeWindow {
         place=new IntPtr(-2);
 #endif
         int w=screen.Width,h=screen.Height;
-        CreateHandle(new CreateParams{Caption="NightCity · 试播",Style=unchecked((int)0x80000000),
+        CreateHandle(new CreateParams{Caption="DunGlow · 试播",Style=unchecked((int)0x80000000),
             ExStyle=0x08280080,X=screen.Left,Y=screen.Top,Width=w,Height=h});
         if(!SetLayeredWindowAttributes(Handle,0,255,2))return 6;
         using(var film=new WelcomeLayer()){
             film.PreviewStyle=draft;
             film.Init(Handle,w,h,ShareHost.Stream,true,draft.Scene=="ink");
-            if(film.CaptionError!="none"||draft.Shown.Length>0&&film.CaptionRuns==0)return 17;
+            if(film.CaptionError!="none"||draft.HasCaption&&film.CaptionRuns==0)return 17;
             if(!film.HasVector)return 6;
             double r=Math.Min(w/1633.0,h/871.0);
             var pose=new MarkLocator.Match{X=w*.5+r*132.5,Y=h*.5-r*81.5,
@@ -83,7 +83,7 @@ internal sealed class StudioPlayer:NativeWindow {
             while(Active&&!film.opened&&film.failure==null&&Now<limit)Pump();
             if(!Active)return 3;
             if(!film.opened||film.failure!=null||film.width!=3840||film.height!=2160)return 6;
-            film.Cue(draft.Scene=="ink");
+            film.Cue(draft.FromBeginning);
             while(Active&&!film.CueReady&&film.failure==null&&Now<limit)Pump();
             if(!Active)return 3;
             if(!film.CueReady||film.failure!=null)return 6;

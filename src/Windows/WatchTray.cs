@@ -49,7 +49,7 @@ internal sealed class WatchTray:ApplicationContext {
     readonly ToolStripMenuItem startup=new ToolStripMenuItem("开机自启");
     readonly ToolStripMenuItem exit=new ToolStripMenuItem();
     readonly EventWaitHandle ready=Signal("Ready"),quit=Signal("Stop"),live=Signal("Live"),pause=Signal("Paused");
-    readonly Icon moon;
+    readonly Icon badge;
     EventLogWatcher stream;
     RegisteredWaitHandle wait;
     volatile bool paused,closing,connected;
@@ -85,8 +85,11 @@ internal sealed class WatchTray:ApplicationContext {
     }
     WatchTray(){
         var handle=box.Handle;
-        moon=Icon.ExtractAssociatedIcon(WatchControl.Program);
-        icon.Icon=moon??SystemIcons.Application;
+        using(var data=typeof(WatchControl).Assembly.GetManifestResourceStream("dunglow.ico")){
+            int size=SystemInformation.SmallIconSize.Width;
+            badge=data==null?Icon.ExtractAssociatedIcon(WatchControl.Program):new Icon(data,size,size);
+        }
+        icon.Icon=badge??SystemIcons.Application;
         status.Enabled=false;
         menu.Items.Add(status);
         lastOpening.Enabled=false;
@@ -106,8 +109,9 @@ internal sealed class WatchTray:ApplicationContext {
             try{
                 var entry=WatchControl.Entry();
                 entry.Change(entry.State()!=1);
-                if(entry.State()==1&&entry.Disabled())Warning("请在 Windows 的启动应用中允许 NightCity Lucy。");
-            }catch{Warning("无法更改启动项。请检查是否存在其他目录的同名入口。");}
+                if(entry.State()==1&&entry.Disabled())Warning("请在 Windows 的启动应用中允许 DunGlow。");
+             }catch(WatchProblem e){Warning(e.Message);}
+            catch{Warning("无法更改启动项。请检查是否存在其他目录的同名入口。");}
             Refresh();
         };
         menu.Items.Add(startup);
@@ -130,16 +134,16 @@ internal sealed class WatchTray:ApplicationContext {
         ready.Set();
     }
     void Warning(string reason){
-        MessageBox.Show(reason,"NightCity Lucy",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        MessageBox.Show(reason,"DunGlow",MessageBoxButtons.OK,MessageBoxIcon.Warning);
     }
     void OpenSettings(){
         try{using(var p=WatchControl.OpenSelf("--settings")){}}
-        catch{Warning("无法打开设置，请确认 NightCity.exe 仍在原位置。");}
+        catch{Warning("无法打开设置，请确认 DunGlow.exe 仍在原位置。");}
     }
     void Refresh(){
         if(closing)return;
         string desc=paused?"监听已暂停":connected?"正在监听 Codex":"正在等待 Windows 启动记录";
-        status.Text="NightCity Lucy  ·  "+desc;
+        status.Text="DunGlow  ·  "+desc;
         icon.Text=status.Text;
         lastOpening.Text=LandingStatus.Description(LandingStatus.Read(ShareHost.Root));
         lastOpening.Visible=lastOpening.Text.Length>0;
@@ -219,6 +223,12 @@ internal sealed class WatchTray:ApplicationContext {
             using(var process=Process.GetProcessById((int)entry.Pid)){
                 while(InSession(stamp)&&CodexLaunch.Fresh((DateTime.UtcNow-entry.When).TotalSeconds)){
                     if(entry.Owns(Front())&&entry.VerifyProcess()){
+                        var profile=SceneProfile.Read(ShareHost.Root);
+                        if(profile.Daily&&!OpeningPolicy.Read(ShareHost.Root).Due(profile,DateTime.Now)){
+                            if(InSession(stamp)&&!WatchControl.Manual)
+                                LandingStatus.Report(ShareHost.Root,LandingStatus.Today);
+                            return;
+                        }
                         if(!ShareHost.Intact()||!InSession(stamp))return;
                         if(WatchControl.Manual)return;
                         uint foreground=Front();
@@ -250,7 +260,7 @@ internal sealed class WatchTray:ApplicationContext {
             if(stream!=null)Disconnect();
             icon.Visible=false;
             icon.Dispose();menu.Dispose();retry.Dispose();box.Dispose();
-            if(moon!=null)moon.Dispose();
+            if(badge!=null)badge.Dispose();
             pause.Dispose();live.Dispose();quit.Dispose();ready.Dispose();
         }
         base.Dispose(disposing);

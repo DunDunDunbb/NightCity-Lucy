@@ -9,7 +9,7 @@ using System.Text;
 
 internal static class LandingStatus {
     internal const byte Idle=0,Playing=1,Aligned=2,NoMark=3,Unstable=4,NoFrame=5,
-        NotReady=6,Interrupted=7,Unverified=8,Unavailable=9,TimedOut=10;
+        NotReady=6,Interrupted=7,Unverified=8,Unavailable=9,TimedOut=10,Today=11;
     static string Key(string resourceFolder){
         string full=Path.GetFullPath(resourceFolder).TrimEnd('\\','/').ToUpperInvariant();
         using(var sha=SHA256.Create()){
@@ -38,6 +38,7 @@ internal static class LandingStatus {
     }
     internal static string Description(byte value){
         switch(value){
+            case Today:return "今天已播放 · 将于次日恢复";
             case Playing:return "正在播放开屏";
             case Aligned:return "上次开屏 · 已对齐新对话图标";
             case NoMark:return "上次开屏 · 未找到图标，已淡出";

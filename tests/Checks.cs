@@ -114,6 +114,10 @@ class Checks {
         try{
             Config();Layouts(Path.GetFullPath("app/Resources"));
             WelcomePlayer.ControlTest();LandingChecks.Run();WatchChecks.Run();
+            checks+=ReleaseChecks.Run();
+            checks+=SignatureChecks.Run();
+            checks+=PolicyChecks.Run();
+            checks+=ThemeChecks.Run();
             Console.WriteLine("PASS "+checks+" checks; offline only.");return 0;
         }catch(Exception x){Console.WriteLine(x);return 1;}
     }

@@ -1,4 +1,4 @@
-﻿// One geometry and timing model shared by NightCity's preview canvas and
+// One geometry and timing model shared by NightCity's preview canvas and
 // its native DWM overlay. Shape once; only the advancing pen tip changes.
 using System;
 using System.Collections.Generic;
@@ -7,7 +7,7 @@ using System.Text;
 using W=System.Windows;
 using Pt=System.Windows.Point;
 using M=System.Windows.Media;
-internal sealed class StrokePlan {
+internal sealed partial class StrokePlan {
     internal sealed class Figure {
         internal Pt[] points;
         internal double[] lengths;
@@ -17,6 +17,17 @@ internal sealed class StrokePlan {
         internal List<Figure> contours=new List<Figure>();
         internal double x,y,weight,length,begin,end,order;
         internal int cluster;
+        internal double[] moments;
+        // Correspondence between the time of the recorded tip and path length.
+        internal double RecordedCap(double time){
+            if(time<=begin)return 0;
+            if(time>=end)return 1;
+            int lo=0,hi=moments.Length-1;
+            while(lo+1<hi){int j=(hi+lo)/2;if(moments[j]<=time)lo=j;else hi=j;}
+            double u=(time-moments[lo])/Math.Max(.0000001,moments[hi]-moments[lo]);
+            var d=contours[0].lengths;
+            return Unit((d[lo]+(d[hi]-d[lo])*u)/length);
+        }
         internal bool Open{get{return weight>0;}}
         internal void Measure(){
             var flat=Open?(M.PathGeometry)path:path.GetFlattenedPathGeometry(.075,M.ToleranceType.Absolute);
@@ -74,6 +85,7 @@ internal sealed class StrokePlan {
     public StrokePlan(Style style,string fontFolder){
         Settings=style.Copy();
         Face=new WelcomeFace(fontFolder,style.Font);
+        if(style.HasInk){Recorded(style,fontFolder);return;}
         string s=style.Shown;
         if(s.Length==0)return;
         M.FormattedText shaped=Face.Typeset(s,false);
@@ -238,14 +250,18 @@ internal sealed class StrokePlan {
         double release=Smooth(3.346+.084*k,Out-.088+.088*k,time);
         double strength=.98*(1-release);
         bool writing=Settings.Mode=="pen";
-        double spread=Math.Min(.45,.055*(Clusters-1));
-        double when=In+.048+spread*k;
-        double enter=Smooth(when,when+.326,time);
         double light=0;
         a.cap=1;
-        if(writing&&p.Open){
-            double length=.48+.54*Unit((Clusters-2)/12.0);
-            double q=Glide((time-In)/length);
+        if(p.moments!=null){
+            double q=Unit((time-In)/InkDuration);
+            a.cap=p.RecordedCap(q);
+            a.ink=a.cap>0?strength*Smooth(p.begin,p.begin+.026,q):0;
+            light=.82*(1-Smooth(.0,.147,q-p.end));
+        }else if(writing&&p.Open){
+            // A paired prefix already has its stroke times on the recording
+            // clock. Easing that clock again would delay the last letter.
+            double q=Settings.HasInk?Unit((time-In)/InkDuration)
+                :Glide((time-In)/(.48+.54*Unit((Clusters-2)/12.0)));
             double rel=(q-p.begin)/Math.Max(.00001,p.end-p.begin);
             a.cap=Unit(rel);
             // A continuous physical nib. Do not brighten the round caps at joins.
@@ -260,13 +276,27 @@ internal sealed class StrokePlan {
                 double duration=.48+.54*Unit((Clusters-2)/12.0);
                 pre=In+Math.Min(.64,duration*p.begin);
             }
+            if(Settings.HasInk){
+                pre=In+p.begin*.58;
+                // Complete the last glyph's trace and fill before pen-down.
+                time=In+(time-In)*(.58*PrefixShare+.422)/(InkDuration*PrefixShare);
+            }
             a.cap=Glide((time-pre)/.342);
             a.ink=.86*strength*Smooth(pre,pre+.068,time)*(1-Smooth(pre+.269,pre+.422,time));
             a.fill=strength*Smooth(pre+.156,pre+.406,time);
             light=.666*(1-Smooth(pre+.286,pre+.51,time));
         }else{
+            double spread=Math.Min(.45,.055*(Clusters-1));
+            double when=In+.048+spread*k;
+            // Fit the entire entrance into the prefix, keeping release on the
+            // shared media clock calculated above.
+            if(Settings.HasInk){
+                double span=Settings.Mode=="rise"?.048+spread+.326:.576+.166;
+                time=In+(time-In)*span/(InkDuration*PrefixShare);
+            }
             double reveal;
             if(Settings.Mode=="rise"){
+                double enter=Smooth(when,when+.326,time);
                 a.y+=23*(1-enter);
                 a.x+=(p.x*.018-2)*(1-enter);
                 reveal=Smooth(when,when+.29,time);

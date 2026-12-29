@@ -55,6 +55,19 @@
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="Pick" TargetType="CheckBox">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Border Width="20" Height="20" BorderThickness="1" CornerRadius="6" Name="Tile" BorderBrush="#63758D" Background="#141D29">
+         <Path Name="TickMark" StrokeThickness="2" Stroke="#152A40" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+           HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0 4 L4 8 L12 0" Visibility="Hidden"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tile" Property="Background" Value="#ADDAFF"/><Setter TargetName="TickMark" Property="Visibility" Value="Visible"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="White"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#CFE9FF"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="Strip" TargetType="Slider">
       <Setter Property="Cursor" Value="Hand"/><Setter Property="IsMoveToPointEnabled" Value="True"/>
       <Setter Property="Template"><Setter.Value>
@@ -122,32 +135,61 @@
 <Border Name="Bar" Grid.Row="0" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Background="#13171F">
  <Grid Margin="26,0,12,0">
   <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
-    <Viewbox Width="31" Height="31">
-      <Canvas Width="38" Height="38">
-        <Path Fill="#ACDFFF" Data="M24 3 C13 1 3 9 3 20 A16 16 0 0 0 35 21 C30 26 21 27 16 21 C11 15 14 6 24 3Z"/>
-        <Path Fill="#CFD6FF" Data="M27 3 Q28 11 36 12 Q28 13 27 21 Q26 13 18 12 Q26 11 27 3Z"/>
-      </Canvas>
-    </Viewbox>
-    <TextBlock Margin="9,-2,0,0" FontSize="21" FontWeight="DemiBold" VerticalAlignment="Center">NightCity</TextBlock>
+    <Image Name="Brand" Width="39" Height="39" Margin="-2,0,0,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <TextBlock Margin="9,-2,0,0" FontSize="21" FontWeight="DemiBold" VerticalAlignment="Center">DunGlow</TextBlock>
     <Border Height="16" Width="1" Margin="18,0" Background="#384253"/>
-    <TextBlock Foreground="#9DACC1" VerticalAlignment="Center" FontSize="14">Lucy  ×  Codex</TextBlock>
+    <TextBlock Foreground="#9DACC1" VerticalAlignment="Center" FontSize="14">by DunDunDun</TextBlock>
   </StackPanel>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+    <StackPanel Name="TopActions" Orientation="Horizontal">
+      <Border Name="StarNotice" VerticalAlignment="Center" Height="32" CornerRadius="9" BorderBrush="#464034" BorderThickness="1" Background="#24232A" Margin="0,0,15,0">
+        <StackPanel Orientation="Horizontal">
+          <Button Name="StarProject" Style="{StaticResource B}" Width="154" Padding="0" ToolTip="打开 GitHub 项目页，在右上角点 Star 支持作者" AutomationProperties.Name="喜欢 DunGlow？点个 Star">
+            <StackPanel Orientation="Horizontal" Margin="6,0,0,0">
+              <Path Width="17" Height="17" Data="M8.5 1 L10.9 5.9 L16.3 6.7 L12.4 10.5 L13.4 15.9 L8.5 13.3 L3.6 15.9 L4.6 10.5 L.7 6.7 L6.1 5.9 Z" Stroke="#F7CC79" Fill="#44F5C76B" StrokeThickness="1.25" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,7,0"/>
+              <TextBlock Name="StarCaption" Foreground="#F2D9AB" VerticalAlignment="Center" FontSize="13">喜欢的话，点个 Star</TextBlock>
+            </StackPanel>
+          </Button>
+          <Button Name="DismissStar" Style="{StaticResource B}" Width="27" Height="28" ToolTip="不再提醒" AutomationProperties.Name="不再提醒点 Star">
+            <Path Stroke="#BFB7AD" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M1 1 L9 9 M1 9 L9 1"/>
+          </Button>
+        </StackPanel>
+      </Border>
+      <Button Name="SignNow" Style="{StaticResource B}" Height="34" Width="109" ToolTip="录制或回放手写笔迹">
+        <StackPanel Orientation="Horizontal">
+          <Path Stroke="#A9D9FF" StrokeThickness="1.4" StrokeLineJoin="Round" Data="M2 14 L3 10 L12 1 Q13 0 15 2 Q16 3 15 4 L6 13 Z M10 3 L13 6 M9 15 H16" Margin="0,1,8,0"/>
+          <TextBlock>手写签名</TextBlock>
+        </StackPanel>
+      </Button>
+      <Button Name="Preferences" Style="{StaticResource B}" Width="115" Height="34" ToolTip="背景、问候语、随机播放和频率">
+        <StackPanel Orientation="Horizontal">
+          <Path Stroke="#A9D9FF" StrokeThickness="1.5" StrokeLineJoin="Round" Margin="0,1,8,0" Data="M0 4 H4 M9 4 H17 M6.5 1.5 A2.5 2.5 0 1 0 6.5 6.5 A2.5 2.5 0 1 0 6.5 1.5 M0 13 H9 M14 13 H17 M11.5 10.5 A2.5 2.5 0 1 0 11.5 15.5 A2.5 2.5 0 1 0 11.5 10.5"/>
+          <TextBlock>播放设置</TextBlock>
+        </StackPanel>
+      </Button>
+      <Button Name="Sharing" Style="{StaticResource B}" Width="127" Height="34" ToolTip="主题分享、迁移设置与版本更新">
+        <StackPanel Orientation="Horizontal">
+          <Path Stroke="#A9D9FF" StrokeThickness="1.45" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,1,8,0" Data="M1 10 V14 Q1 16 3 16 H14 Q16 16 16 14 V10 M8.5 11 V1 M4.5 5 L8.5 1 L12.5 5"/>
+          <TextBlock>主题与更新</TextBlock>
+        </StackPanel>
+      </Button>
+      <Border Width="1" Height="16" Background="#384253" Margin="12,0"/>
+    </StackPanel>
     <Button Style="{StaticResource B}" Name="Minimize" Width="42" Height="32" ToolTip="最小化" AutomationProperties.Name="最小化"><Path Stroke="#ABB8CA" StrokeThickness="1.35" Data="M0,6 H12"/></Button>
     <Button Style="{StaticResource B}" Name="Exit" Width="42" Height="32" ToolTip="关闭" AutomationProperties.Name="关闭"><Path Stroke="#BCC7DA" StrokeThickness="1.35" Data="M0,0 L11,11 M0,11 L11,0"/></Button>
   </StackPanel>
  </Grid>
 </Border>
-<Grid Grid.Row="1">
+<Grid Grid.Row="1" Name="Workspace">
  <Grid.ColumnDefinitions><ColumnDefinition Width="632"/><ColumnDefinition Width="1"/><ColumnDefinition Width="383"/></Grid.ColumnDefinitions>
  <Grid Grid.Column="0" Margin="28,0">
   <Grid.RowDefinitions><RowDefinition Height="57"/><RowDefinition Height="324"/><RowDefinition Height="54"/><RowDefinition Height="8"/><RowDefinition Height="65"/><RowDefinition Height="19"/></Grid.RowDefinitions>
   <Grid>
    <TextBlock Style="{StaticResource Heading}">开屏预览</TextBlock>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-    <TextBlock Style="{StaticResource Sub}" Foreground="#A4B5CA" FontSize="12.5">4K UHD</TextBlock>
+    <TextBlock Name="Resolution" Style="{StaticResource Sub}" Foreground="#A4B5CA" FontSize="12.5">4K UHD</TextBlock>
     <Ellipse Width="3" Height="3" Fill="#677487" Margin="9,0"/>
-    <TextBlock Style="{StaticResource Sub}" Foreground="#A4B5CA" FontSize="12.5">60 FPS</TextBlock>
+    <TextBlock Name="FrameRate" Style="{StaticResource Sub}" Foreground="#A4B5CA" FontSize="12.5">60 FPS</TextBlock>
     <Border Width="1" Height="14" Background="#384252" Margin="15,0,7,0"/>
     <Button Style="{StaticResource B}" Name="Rehearse" Height="31" Padding="7,0" Margin="0,0,-6,0" Foreground="#B2DEFF" ToolTip="用当前设置全屏试播，不保存或打开 Codex。按 Esc 返回。  F11" AutomationProperties.Name="全屏试播">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -171,34 +213,52 @@
    <Button Grid.Column="3" Style="{StaticResource B}" Name="Expand" Width="34" Height="33" HorizontalAlignment="Right" ToolTip="放大预览" AutomationProperties.Name="放大预览"><Path Stroke="#BDD0E4" StrokeThickness="1.6" Data="M0 6 V1 H5 M10 1 H15 V6 M15 10 V15 H10 M5 15 H0 V10"/></Button>
   </Grid>
   <Grid Grid.Row="4">
-   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="9"/><ColumnDefinition/><ColumnDefinition Width="9"/><ColumnDefinition/></Grid.ColumnDefinitions>
    <Button Name="Ink" Grid.Column="0" Style="{StaticResource B}" AutomationProperties.Name="线稿显色">
-    <Grid Width="262" Height="46">
-     <Rectangle RenderOptions.BitmapScalingMode="HighQuality" Width="75" Height="42" RadiusX="6" RadiusY="6" HorizontalAlignment="Left">
+    <Grid Width="166" Height="46">
+     <Rectangle RenderOptions.BitmapScalingMode="HighQuality" Width="54" Height="38" RadiusX="6" RadiusY="6" HorizontalAlignment="Left">
       <Rectangle.Fill><ImageBrush x:Name="InkThumb" Stretch="UniformToFill"/></Rectangle.Fill>
      </Rectangle>
-     <StackPanel VerticalAlignment="Center" Margin="89,0,0,0">
+     <StackPanel VerticalAlignment="Center" Margin="64,0,0,0">
       <TextBlock FontWeight="DemiBold" FontSize="14">线稿显色</TextBlock>
       <TextBlock Margin="0,2,0,0" Style="{StaticResource Sub}" FontSize="12">6.38 秒</TextBlock>
      </StackPanel>
-     <Grid Width="18" Height="18" Margin="0,0,5,0" HorizontalAlignment="Right">
+     <Grid Width="18" Height="18" Margin="0,0,1,0" HorizontalAlignment="Right">
        <Ellipse Name="InkRadio" Stroke="#647285" StrokeThickness="1.3"/>
        <Ellipse Name="InkDot" Fill="#ADDFFF" Width="8" Height="8" Visibility="Collapsed"/>
      </Grid>
     </Grid>
    </Button>
 <Button Name="Photo" Grid.Column="2" Style="{StaticResource B}" AutomationProperties.Name="冰蓝原画">
-    <Grid Width="262" Height="46">
-     <Rectangle RenderOptions.BitmapScalingMode="HighQuality" Width="75" Height="42" RadiusX="6" RadiusY="6" HorizontalAlignment="Left">
+    <Grid Width="166" Height="46">
+     <Rectangle RenderOptions.BitmapScalingMode="HighQuality" Width="54" Height="38" RadiusX="6" RadiusY="6" HorizontalAlignment="Left">
       <Rectangle.Fill><ImageBrush x:Name="PhotoThumb" Stretch="UniformToFill"/></Rectangle.Fill>
      </Rectangle>
-     <StackPanel VerticalAlignment="Center" Margin="89,0,0,0">
+     <StackPanel VerticalAlignment="Center" Margin="64,0,0,0">
       <TextBlock FontWeight="DemiBold" FontSize="14">冰蓝原画</TextBlock>
       <TextBlock Margin="0,2,0,0" Style="{StaticResource Sub}" FontSize="12">4.58 秒</TextBlock>
      </StackPanel>
-     <Grid Width="18" Height="18" Margin="0,0,5,0" HorizontalAlignment="Right">
+     <Grid Width="18" Height="18" Margin="0,0,1,0" HorizontalAlignment="Right">
        <Ellipse Name="PhotoRadio" Stroke="#647285" StrokeThickness="1.3"/>
        <Ellipse Name="PhotoDot" Fill="#ADDFFF" Width="8" Height="8" Visibility="Collapsed"/>
+     </Grid>
+    </Grid>
+   </Button>
+   <Button Name="Custom" Grid.Column="4" Style="{StaticResource B}" AutomationProperties.Name="我的背景" ToolTip="选择或添加本地图片、视频">
+    <Grid Width="166" Height="46">
+     <Border Background="#25364B" CornerRadius="6" Width="54" Height="38" HorizontalAlignment="Left">
+       <Grid>
+         <Path Stroke="#ACD9FC" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M0 7 H14 M7 0 V14" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+         <Rectangle RadiusX="6" RadiusY="6"><Rectangle.Fill><ImageBrush x:Name="CustomThumb" Stretch="UniformToFill"/></Rectangle.Fill></Rectangle>
+       </Grid>
+     </Border>
+     <StackPanel VerticalAlignment="Center" Margin="64,0,0,0">
+       <TextBlock FontWeight="DemiBold" FontSize="14">我的背景</TextBlock>
+       <TextBlock Name="CustomHint" Margin="0,2,0,0" Style="{StaticResource Sub}" FontSize="12">添加素材</TextBlock>
+     </StackPanel>
+     <Grid Width="18" Height="18" Margin="0,0,1,0" HorizontalAlignment="Right">
+       <Ellipse Name="CustomRadio" Stroke="#647285" StrokeThickness="1.3"/>
+       <Ellipse Name="CustomDot" Fill="#ADDFFF" Width="8" Height="8" Visibility="Collapsed"/>
      </Grid>
     </Grid>
    </Button>
@@ -207,7 +267,7 @@
  <Border Grid.Column="1" Background="{StaticResource Line}"/>
  <Grid Grid.Column="2" Background="#141820">
    <Canvas Margin="26,0" Width="331">
-     <TextBlock Canvas.Top="18" Style="{StaticResource Heading}">欢迎语</TextBlock>
+     <TextBlock Name="CaptionTitle" Canvas.Top="18" Style="{StaticResource Heading}">欢迎语</TextBlock>
      <CheckBox Canvas.Right="0" Canvas.Top="14" Name="Visible" Style="{StaticResource Switch}" ToolTip="显示欢迎语" AutomationProperties.Name="显示欢迎语"/>
      <Canvas Name="Options" Width="331" Height="510">
      <Border Name="EditBox" Canvas.Top="57" Width="331" Height="43" Background="#1C232E" BorderBrush="#364152" BorderThickness="1" CornerRadius="8">
@@ -250,7 +310,7 @@
    </Canvas>
  </Grid>
 </Grid>
-<Border Grid.Row="2" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Background="#13171F">
+<Border Name="Foot" Grid.Row="2" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Background="#13171F">
   <Grid Margin="27,0">
    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="565">
      <StackPanel Orientation="Horizontal">
@@ -261,7 +321,7 @@
          <TextBlock Margin="9,0,0,0" Foreground="#DCE7F5" FontSize="13.5">开机自启</TextBlock>
        </CheckBox>
        <Border Width="1" Height="14" Margin="23,0" Background="#384253"/>
-       <CheckBox Name="Quick" Style="{StaticResource Switch}" ToolTip="双击 NightCity 直接播放并启动 Codex。按住 Shift 可返回设置。" AutomationProperties.Name="下次直接启动">
+       <CheckBox Name="Quick" Style="{StaticResource Switch}" ToolTip="双击 DunGlow 直接播放并启动 Codex。按住 Shift 可返回设置。" AutomationProperties.Name="下次直接启动">
          <TextBlock Margin="9,0,0,0" Foreground="#DCE7F5" FontSize="13.5">下次直接启动</TextBlock>
        </CheckBox>
      </StackPanel>
@@ -279,10 +339,250 @@
    </StackPanel>
   </Grid>
 </Border>
+<Grid Name="Personal" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" Background="#101319" KeyboardNavigation.TabNavigation="Cycle">
+ <Grid.Resources>
+   <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource B}">
+     <Setter Property="Background" Value="#202A39"/><Setter Property="BorderBrush" Value="#344153"/>
+     <Setter Property="Width" Value="110"/><Setter Property="Height" Value="38"/>
+   </Style>
+   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Flat}">
+     <Setter Property="Background" Value="#ADD9FC"/><Setter Property="Foreground" Value="#132439"/>
+     <Setter Property="FontWeight" Value="DemiBold"/><Setter Property="BorderBrush" Value="#ACD7FA"/>
+   </Style>
+   <Style x:Key="Pane" TargetType="Border">
+     <Setter Property="CornerRadius" Value="12"/><Setter Property="Background" Value="#171E28"/>
+     <Setter Property="BorderBrush" Value="#2A3444"/><Setter Property="BorderThickness" Value="1"/>
+     <Setter Property="Padding" Value="21,18"/>
+   </Style>
+ </Grid.Resources>
+ <Grid.RowDefinitions><RowDefinition Height="527"/><RowDefinition Height="74"/></Grid.RowDefinitions>
+ <Grid Name="PersonalBody">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="207"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <Border Background="#141922" BorderBrush="#2B3342" BorderThickness="0,0,1,0" Padding="15,23,14,22">
+   <Grid>
+    <StackPanel>
+     <TextBlock Style="{StaticResource Sub}" Margin="15,6,0,15" Text="个性化"/>
+     <Button Name="Nav0" Style="{StaticResource B}" Height="44" Margin="0,0,0,6" AutomationProperties.Name="背景库">
+       <StackPanel Width="142" Orientation="Horizontal">
+         <Path Width="21" Height="21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M2 2 H17 Q19 2 19 4 V16 Q19 18 17 18 H3 Q1 18 1 16 V4 Q1 2 2 2 M1 14 L6 9 L10 13 L14 8 L19 13 M12 5.5 A1.4 1.4 0 1 0 12 5.6"/>
+         <TextBlock Margin="13,0,0,0" VerticalAlignment="Center">背景库</TextBlock>
+       </StackPanel>
+     </Button>
+     <Button Name="Nav1" Style="{StaticResource B}" Height="44" Margin="0,0,0,6" AutomationProperties.Name="手写签名">
+       <StackPanel Width="142" Orientation="Horizontal">
+         <Path Width="21" Height="21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1 15 Q3 18 9 11 C21 -7 6 0 6 14 Q6 21 12 13 Q12 20 19 14"/>
+         <TextBlock Margin="13,0,0,0" VerticalAlignment="Center">手写签名</TextBlock>
+       </StackPanel>
+     </Button>
+     <Button Name="Nav2" Style="{StaticResource B}" Height="44" Margin="0,0,0,6" AutomationProperties.Name="问候与播放">
+       <StackPanel Width="142" Orientation="Horizontal">
+         <Path Width="21" Height="21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M10 1 A9 9 0 1 0 10.001 1 M10 5 V10 L14 12"/>
+         <TextBlock Margin="13,0,0,0" VerticalAlignment="Center">问候与播放</TextBlock>
+       </StackPanel>
+     </Button>
+     <Button Name="Nav3" Style="{StaticResource B}" Height="44" Margin="0,0,0,6" AutomationProperties.Name="主题分享">
+       <StackPanel Width="142" Orientation="Horizontal">
+         <Path Width="21" Height="21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M2 12 V16 Q2 18 4 18 H16 Q18 18 18 16 V12 M10 13 V1 M5 6 L10 1 L15 6"/>
+         <TextBlock Margin="13,0,0,0" VerticalAlignment="Center">主题分享</TextBlock>
+       </StackPanel>
+     </Button>
+     <Button Name="Nav4" Style="{StaticResource B}" Height="44" Margin="0,0,0,6" AutomationProperties.Name="关于与更新">
+       <StackPanel Width="142" Orientation="Horizontal">
+         <Path Width="21" Height="21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M10 1 A9 9 0 1 0 10.001 1 M10 9 V14 M10 5.6 V6"/>
+         <TextBlock Margin="13,0,0,0" VerticalAlignment="Center">关于与更新</TextBlock>
+       </StackPanel>
+     </Button>
+    </StackPanel>
+    <StackPanel VerticalAlignment="Bottom" Margin="15,0">
+     <TextBlock Name="VersionMark" FontSize="13" Foreground="#C6D8EC"/>
+     <TextBlock Margin="0,5,0,0" FontSize="12" Foreground="#90A2BA">by DunDunDun</TextBlock>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <Grid Grid.Column="1" Margin="35,24,35,16">
+   <Grid.RowDefinitions><RowDefinition Height="83"/><RowDefinition/></Grid.RowDefinitions>
+   <StackPanel>
+    <TextBlock Name="PersonalTitle" FontWeight="DemiBold" FontSize="23"/>
+    <TextBlock Name="PersonalHint" Style="{StaticResource Sub}" Margin="0,8,0,0"/>
+   </StackPanel>
+   <Grid Name="Page0" Grid.Row="1" Visibility="Collapsed" Background="Transparent" AllowDrop="True">
+    <Grid.RowDefinitions><RowDefinition Height="292"/><RowDefinition Height="55"/><RowDefinition/></Grid.RowDefinitions>
+    <UniformGrid Name="Library" Columns="4" Rows="2" Margin="-6,0"/>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button Name="ImportScene" Style="{StaticResource Flat}" Width="128" Content="＋  添加背景"/>
+     <TextBlock Margin="15,0,0,0" Name="LibraryCount" Style="{StaticResource Sub}"/>
+    </StackPanel>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+     <TextBlock Name="PoolCount" Style="{StaticResource Sub}" Margin="0,0,12,0"/>
+     <CheckBox Name="Shuffle" Style="{StaticResource Switch}" AutomationProperties.Name="随机播放"><TextBlock Margin="9,0,0,0">随机播放</TextBlock></CheckBox>
+    </StackPanel>
+    <TextBlock Grid.Row="2" Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="22">可拖入 JPG、PNG 或 MP4。视频取前 4.1 秒并静音。移除仅影响本次选择，原始文件不会改动。</TextBlock>
+   </Grid>
+   <Grid Name="Page1" Grid.Row="1" Visibility="Collapsed">
+    <StackPanel>
+     <Border Width="739" Height="232" BorderThickness="1" BorderBrush="#40536F" CornerRadius="13">
+      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#263851" Offset="0"/><GradientStop Color="#1E243C" Offset="1"/>
+      </LinearGradientBrush></Border.Background>
+      <Grid Name="Sheet" Width="720" Height="210" Background="Transparent" ClipToBounds="True">
+       <Line X1="23" Y1="150" X2="697" Y2="150" Stroke="#40546C" StrokeDashArray="5,6"/>
+       <TextBlock Name="WriteHint" IsHitTestVisible="False" FontSize="16" Foreground="#A9BCD7" HorizontalAlignment="Center" VerticalAlignment="Center">在这里写下你的签名</TextBlock>
+      </Grid>
+     </Border>
+     <Grid Height="70">
+      <StackPanel Orientation="Horizontal">
+       <Button Name="UndoInk" Style="{StaticResource Flat}" Width="76" Content="撤销"/>
+       <Button Name="ClearInk" Style="{StaticResource Flat}" Width="76" Content="清空" Margin="10,0"/>
+       <Button Name="ReplayInk" Style="{StaticResource Flat}" Width="109" Content="回放笔迹"/>
+      </StackPanel>
+      <TextBlock Name="InkCount" HorizontalAlignment="Right" Style="{StaticResource Sub}"/>
+     </Grid>
+     <Border Style="{StaticResource Pane}" Padding="18,15">
+      <Grid>
+       <CheckBox Name="UseInk" Style="{StaticResource Switch}" AutomationProperties.Name="启用手写签名"><TextBlock Margin="10,0,0,0">启用手写签名</TextBlock></CheckBox>
+       <CheckBox Name="PairText" HorizontalAlignment="Right" Style="{StaticResource Switch}" AutomationProperties.Name="同时显示欢迎语"><TextBlock Margin="10,0,0,0">同时显示欢迎语</TextBlock></CheckBox>
+      </Grid>
+     </Border>
+     <TextBlock Margin="1,13,0,0" Style="{StaticResource Sub}">笔迹仅保存在本机。开屏时会按比例压缩书写时间，保留先后顺序和快慢变化。</TextBlock>
+    </StackPanel>
+   </Grid>
+   <StackPanel Name="Page2" Grid.Row="1" Visibility="Collapsed">
+    <Border Style="{StaticResource Pane}">
+     <StackPanel>
+      <Grid>
+       <TextBlock Style="{StaticResource Heading}">分时问候</TextBlock>
+       <CheckBox Name="Timed" HorizontalAlignment="Right" Style="{StaticResource Switch}" AutomationProperties.Name="按本地时间切换欢迎语"/>
+      </Grid>
+      <UniformGrid Columns="2" Name="Greetings" Margin="-8,7,-8,-3">
+        <StackPanel Margin="8,7,8,6">
+         <TextBlock Name="Period0" Style="{StaticResource Sub}" Text="早晨  05:00 – 11:00"/>
+         <Border Background="#111721" BorderBrush="#344256" CornerRadius="8" BorderThickness="1" Margin="0,8,0,0" Height="39">
+          <TextBox Name="Greeting0" AutomationProperties.Name="早晨  05:00 – 11:00" MaxLength="128" BorderThickness="0" Padding="11,0" VerticalContentAlignment="Center" Background="Transparent" Foreground="#EFF5FF" CaretBrush="White" SelectionBrush="#60B5FF"/>
+         </Border>
+        </StackPanel>
+        <StackPanel Margin="8,7,8,6">
+         <TextBlock Name="Period1" Style="{StaticResource Sub}" Text="午后  11:00 – 17:00"/>
+         <Border Background="#111721" BorderBrush="#344256" CornerRadius="8" BorderThickness="1" Margin="0,8,0,0" Height="39">
+          <TextBox Name="Greeting1" AutomationProperties.Name="午后  11:00 – 17:00" MaxLength="128" BorderThickness="0" Padding="11,0" VerticalContentAlignment="Center" Background="Transparent" Foreground="#EFF5FF" CaretBrush="White" SelectionBrush="#60B5FF"/>
+         </Border>
+        </StackPanel>
+        <StackPanel Margin="8,7,8,6">
+         <TextBlock Name="Period2" Style="{StaticResource Sub}" Text="傍晚  17:00 – 23:00"/>
+         <Border Background="#111721" BorderBrush="#344256" CornerRadius="8" BorderThickness="1" Margin="0,8,0,0" Height="39">
+          <TextBox Name="Greeting2" AutomationProperties.Name="傍晚  17:00 – 23:00" MaxLength="128" BorderThickness="0" Padding="11,0" VerticalContentAlignment="Center" Background="Transparent" Foreground="#EFF5FF" CaretBrush="White" SelectionBrush="#60B5FF"/>
+         </Border>
+        </StackPanel>
+        <StackPanel Margin="8,7,8,6">
+         <TextBlock Name="Period3" Style="{StaticResource Sub}" Text="深夜  23:00 – 05:00"/>
+         <Border Background="#111721" BorderBrush="#344256" CornerRadius="8" BorderThickness="1" Margin="0,8,0,0" Height="39">
+          <TextBox Name="Greeting3" AutomationProperties.Name="深夜  23:00 – 05:00" MaxLength="128" BorderThickness="0" Padding="11,0" VerticalContentAlignment="Center" Background="Transparent" Foreground="#EFF5FF" CaretBrush="White" SelectionBrush="#60B5FF"/>
+         </Border>
+        </StackPanel>
+      </UniformGrid>
+     </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Pane}" Margin="0,16,0,0" Padding="21,17">
+     <Grid>
+      <StackPanel VerticalAlignment="Center">
+       <TextBlock Style="{StaticResource Heading}">播放频率</TextBlock>
+       <TextBlock Margin="0,7,0,0" Style="{StaticResource Sub}">按本地日期计算，预览和全屏试播不计入次数。</TextBlock>
+      </StackPanel>
+      <Border HorizontalAlignment="Right" Background="#10151D" CornerRadius="10" Padding="3">
+       <StackPanel Orientation="Horizontal">
+        <Button Name="Every" Style="{StaticResource B}" Width="107" Height="36" Content="每次启动"/>
+        <Button Name="Daily" Style="{StaticResource B}" Width="107" Height="36" Content="每天首次"/>
+       </StackPanel>
+      </Border>
+     </Grid>
+    </Border>
+    <TextBlock Name="GreetingInfo" Style="{StaticResource Sub}" Margin="0,18,0,0"/>
+   </StackPanel>
+   <StackPanel Name="Page3" Grid.Row="1" Visibility="Collapsed">
+    <Border Style="{StaticResource Pane}">
+     <StackPanel>
+      <Grid>
+       <StackPanel>
+        <TextBlock Style="{StaticResource Heading}">导出主题</TextBlock>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,0">保存所有背景、问候语、排版、配色和播放偏好为 .dunglow 文件。</TextBlock>
+       </StackPanel>
+       <Button Name="ExportTheme" Style="{StaticResource Flat}" HorizontalAlignment="Right" Content="导出主题"/>
+      </Grid>
+      <Border Height="1" Background="#303D50" Margin="0,18,0,14"/>
+      <Grid>
+       <CheckBox Name="ShareInk" HorizontalAlignment="Left" Style="{StaticResource Switch}" AutomationProperties.Name="导出时包含手写笔迹"><TextBlock Margin="10,0,0,0">包含手写笔迹</TextBlock></CheckBox>
+       <TextBlock Name="ShareSummary" Style="{StaticResource Sub}" HorizontalAlignment="Right"/>
+      </Grid>
+     </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Pane}" Margin="0,15,0,0">
+     <Grid>
+      <StackPanel>
+       <TextBlock Style="{StaticResource Heading}">导入主题</TextBlock>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,0">先在面板里预览，保存后才会替换当前设置。</TextBlock>
+      </StackPanel>
+      <Button Name="ImportTheme" Style="{StaticResource Flat}" HorizontalAlignment="Right" Content="选择文件"/>
+     </Grid>
+    </Border>
+    <Border Style="{StaticResource Pane}" Margin="0,15,0,0">
+     <Grid>
+      <StackPanel>
+       <TextBlock Style="{StaticResource Heading}">从旧版本迁移</TextBlock>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,0">选择旧版 Resources 文件夹中的 Welcome.style，保留此电脑的启动选项。</TextBlock>
+      </StackPanel>
+      <Button Name="Migrate" Style="{StaticResource Flat}" HorizontalAlignment="Right" Content="迁移设置"/>
+     </Grid>
+    </Border>
+    <TextBlock Style="{StaticResource Sub}" Margin="0,15,0,0">分享前请检查所有素材和文字。主题不会携带登录自启、托盘监听、直接启动选项或原文件路径。</TextBlock>
+   </StackPanel>
+   <StackPanel Name="Page4" Grid.Row="1" Visibility="Collapsed">
+    <Border Style="{StaticResource Pane}" Padding="27,21">
+     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.75">
+      <GradientStop Color="#243950" Offset="0"/><GradientStop Color="#25233C" Offset="1"/>
+     </LinearGradientBrush></Border.Background>
+     <Grid>
+      <Image Name="AboutLogo" HorizontalAlignment="Left" Width="104" Height="104" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <StackPanel VerticalAlignment="Center" Margin="131,0,0,0">
+       <TextBlock Text="DunGlow" FontSize="29" FontWeight="DemiBold"/>
+       <TextBlock Text="by DunDunDun" Foreground="#BED9F6" FontSize="15" Margin="0,3,0,0"/>
+       <TextBlock Name="Version" Style="{StaticResource Sub}" Margin="0,7,0,0"/>
+      </StackPanel>
+      <Button Name="AboutStar" Style="{StaticResource Flat}" Width="176" Background="#242536" BorderBrush="#64584E" HorizontalAlignment="Right" ToolTip="打开 DunDunDunbb/NightCity-Lucy" AutomationProperties.Name="去 GitHub 点 Star">
+        <StackPanel Orientation="Horizontal">
+         <Path Width="17" Height="17" Data="M8.5 1 L10.9 5.9 L16.3 6.7 L12.4 10.5 L13.4 15.9 L8.5 13.3 L3.6 15.9 L4.6 10.5 L.7 6.7 L6.1 5.9 Z" Stroke="#F7CC79" Fill="#44F5C76B" StrokeThickness="1.25" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,7,0"/>
+         <TextBlock Foreground="#FFE2B2">去 GitHub 点 Star  ↗</TextBlock>
+        </StackPanel>
+      </Button>
+     </Grid>
+    </Border>
+    <Border Style="{StaticResource Pane}" Margin="0,16,0,0">
+     <StackPanel>
+      <TextBlock Style="{StaticResource Heading}">版本更新</TextBlock>
+      <TextBlock Name="UpdateState" Style="{StaticResource Sub}" Margin="0,7,0,0">点击检查时才连接 GitHub，只读取公开的最新正式版信息。</TextBlock>
+      <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+       <Button Name="CheckUpdate" Style="{StaticResource Flat}" Content="检查更新"/>
+       <Button Name="OpenReleases" Style="{StaticResource B}" Width="166" Margin="8,0,0,0" Foreground="#A9D9FF" Content="在 GitHub 查看版本  ↗"/>
+      </StackPanel>
+     </StackPanel>
+    </Border>
+    <TextBlock Style="{StaticResource Sub}" Margin="0,18,0,0" TextWrapping="Wrap" LineHeight="23">升级前先导出主题，解压新版后导入即可。若有手写签名，请记得勾选「包含手写笔迹」。<LineBreak/>DunGlow 是独立的开屏工具，使用 Windows 启动记录，无需修改 Codex 客户端。</TextBlock>
+   </StackPanel>
+  </Grid>
+ </Grid>
+ <Border Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Background="#13171F" Padding="27,0">
+  <Grid>
+   <TextBlock Name="Note" Style="{StaticResource Sub}" HorizontalAlignment="Left" MaxWidth="566" TextWrapping="Wrap" LineHeight="21"/>
+   <StackPanel Name="PersonalActions" Orientation="Horizontal" HorizontalAlignment="Right">
+    <Button Name="CancelPage" Style="{StaticResource B}" Width="80" Height="40" Content="取消"/>
+    <Button Name="ApplyPage" Style="{StaticResource Flat}" Content="返回预览" Margin="10,0,13,0"/>
+    <Button Name="SavePage" Style="{StaticResource Primary}" Content="保存并返回" Width="131"/>
+   </StackPanel>
+  </Grid>
+ </Border>
+</Grid>
 <Grid Name="Cinema" Grid.RowSpan="3" Visibility="Collapsed" Background="#0D1015">
   <Grid.RowDefinitions><RowDefinition Height="49"/><RowDefinition Height="558"/><RowDefinition Height="57"/></Grid.RowDefinitions>
   <Grid Name="CinemaHeader" Background="Transparent" Margin="16,0">
-    <TextBlock VerticalAlignment="Center" Foreground="#DBE8F7" FontWeight="DemiBold">NightCity　 /　开屏预览</TextBlock>
+    <TextBlock VerticalAlignment="Center" Foreground="#DBE8F7" FontWeight="DemiBold">DunGlow　 /　开屏预览</TextBlock>
     <Button Name="Return" Style="{StaticResource B}" Content="返回设置   Esc" HorizontalAlignment="Right" Width="128" Height="32"/>
   </Grid>
   <Grid Grid.Row="1" Name="Screen" Margin="12,0"/>

@@ -55,6 +55,7 @@ class LayoutCheck{
             Pump(430);Paint("writing");Pump(900);
             Paint("studio");
             Paint("studio-125",1.25);Paint("studio-150",1.5);Paint("studio-200",2.0);
+            num+=StudioChecks.Run(win,Path.GetFullPath("proof"));
             var watch=win.Find<CheckBox>("Watch");var login=win.Find<CheckBox>("Login");
             Check(watch.IsChecked==false&&login.IsChecked==false,"sharing defaults");
             foreach(var key in new[]{"Watch","Login","Quick"}){
@@ -80,13 +81,13 @@ class LayoutCheck{
             var pos=win.Find<Slider>("Position");
             pos.Value=306;Paint("full");
             var start=win.Find<TextBox>("Caption").Text;
-            win.Find<TextBox>("Caption").Text="NightCity";Pump(170);
-            Check(win.Find<TextBlock>("Count").Text=="9 / 40","count");
+            win.Find<TextBox>("Caption").Text="DunGlow";Pump(170);
+            Check(win.Find<TextBlock>("Count").Text=="7 / 40","count");
             for(int i=0;i<10;i++){fonts.SelectedIndex=i;Pump(45);Check(win.Find<Button>("Save").IsEnabled,"font "+i);}
             fonts.SelectedIndex=1;Click("Rise");win.Find<Slider>("Scale").Value=125;
             Pump(1250);Paint("tech");
             Click("Play");Pump(350);Check(pos.Value<60,"start full preview after styling");Click("Play");
-            win.Find<TextBox>("Caption").Text="冬日  ·  NightCity";
+            win.Find<TextBox>("Caption").Text="冬日  ·  DunGlow";
             Click("Pen");fonts.SelectedIndex=0;Pump(1500);Paint("mixed");
             Click("Expand");Check(win.Find<Grid>("Cinema").Visibility==Visibility.Visible,"wide");Paint("wide");
             Click("Return");Check(win.Find<Grid>("Cinema").Visibility==Visibility.Collapsed,"small");
@@ -104,7 +105,7 @@ class LayoutCheck{
             Check(win.Find<Canvas>("Options").IsEnabled,"toggle on");
             if(Array.IndexOf(args,"trial")>=0){
                 string initial=File.ReadAllText("app/Resources/Welcome.txt");
-                win.Find<TextBox>("Caption").Text="NightCity";Pump(250);
+                win.Find<TextBox>("Caption").Text="DunGlow";Pump(250);
                 Trial();
                 Check(File.ReadAllText("app/Resources/Welcome.txt")==initial,"draft persisted");
                 Click("Photo");Pump(350);Click("Play");
