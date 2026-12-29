@@ -77,9 +77,19 @@ internal static class EditorFlow {
         var top=w.Find<Button>("StarProject");
         var end=title.TranslatePoint(new Point(title.ActualWidth,0),top);
         Check(end.X<=top.ActualWidth-2,"star caption fits without truncation");
+        // TEST_HOST records the target instead of opening a browser.
+        string marker=Path.Combine(ShareHost.Root,"Star.dismissed");
+        Click("StarProject");
+        Check(w.BrowserTarget=="https://github.com/DunDunDunbb/NightCity-Lucy","header opens project homepage");
+        Check(!w.Find<Border>("StarNotice").IsVisible&&File.Exists(marker),"visiting hides reminder");
+        w.Close();Step(130);
+        // Reset only this test's disposable profile to exercise the separate close button.
+        File.Move(marker,Path.Combine(folder,"visited.marker"));
+        Open();
+        Check(w.Find<Border>("StarNotice").IsVisible&&w.BrowserTarget==null,"fresh profile has no side effects");
         Click("DismissStar");
         Check(!w.Find<Border>("StarNotice").IsVisible&&w.BrowserTarget==null&&
-              File.Exists(Path.Combine(ShareHost.Root,"Star.dismissed")),"dismiss without visiting");
+              File.Exists(marker),"dismiss without visiting");
         Click("Custom");
         w.AddScene(still);Done();
         var model=Field<Style>("draft");Check(model.Background!=null&&!model.Background.IsVideo,"add picture");

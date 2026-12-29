@@ -65,8 +65,13 @@ try {
         $run = Start-Process -FilePath $hostPath -ArgumentList '--check' -PassThru -Wait -WindowStyle Hidden
         if ($run.ExitCode) { throw "Package check returned $($run.ExitCode)" }
         Write-Host 'PASS local --check'
-        $tempDir = Join-Path $PSScriptRoot ('work\check-' + [Guid]::NewGuid().ToString('N'))
-        [void][IO.Directory]::CreateDirectory($tempDir)
+        # ThemeChecks adds 133 characters for its nested, content-addressed
+        # JPEG. Keep each test run isolated without wasting the Win32 path budget.
+        $tempDir = Join-Path $PSScriptRoot ('work\' + [IO.Path]::GetRandomFileName())
+        if ($tempDir.Length + 133 -ge 260) {
+            Write-Warning 'Theme test paths may exceed MAX_PATH. If import fails, try a shorter checkout such as D:\src\DunGlow.'
+        }
+        New-Item -Path $tempDir -ItemType Directory -ErrorAction Stop | Out-Null
         $check = Join-Path $tempDir 'Checks.exe'
         New-NightCityBinary $check ($native + $studio + $playerFiles + @('tests\Checks.cs','tests\LandingChecks.cs','tests\WatchChecks.cs',
             'tests\SignatureChecks.cs','tests\ReleaseChecks.cs','tests\ThemeChecks.cs','tests\PolicyChecks.cs',

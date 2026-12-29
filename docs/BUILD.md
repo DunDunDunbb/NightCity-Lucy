@@ -6,6 +6,8 @@
 
 ### 从干净的工作目录开始
 
+建议把仓库放在较短的本机路径，例如 `D:\src\NightCity-Lucy`。主题测试会在单独的临时目录中导入图片，文件名包含完整的 SHA-256。如果看到 `MAX_PATH` 警告，随后在 `SceneLibrary.Collect` 出现找不到路径的错误，请在更短的目录重新运行测试。便携版导入背景也建议避开层级过深的目录。
+
 ```powershell
 git clone https://github.com/DunDunDunbb/NightCity-Lucy.git
 Set-Location NightCity-Lucy
@@ -74,6 +76,8 @@ python .\tests\compare_release.py "$HOME\Downloads\DunGlow-1.3.0-Win64.zip"
 | `tools`、`tests` | 构建素材读取、图标生成和检查程序 |
 
 ## Build in English
+
+Use a short local checkout path such as `D:\src\NightCity-Lucy`. Theme tests stage images under their SHA-256 filenames. If you see a `MAX_PATH` warning followed by a missing path in `SceneLibrary.Collect`, rerun the build in a shorter directory.
 
 On an interactive Windows 11 x64 machine, run `.\build.ps1 -Test` in a 64-bit PowerShell session. The script uses the .NET Framework desktop compiler and WPF. The script looks for v1.3.0 and v1.2.3 locally, downloads the fixed v1.2.3 media package if needed, and verifies its SHA-256 before extracting media, fonts and notices. Pass `-Package <local-zip-path>` to build offline. It compiles both executables from this checkout. The output is `app\DunGlow.exe`.
 
