@@ -1,0 +1,15 @@
+﻿<Project DefaultTargets="Bake" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+  <UsingTask TaskName="Microsoft.Build.Tasks.Windows.MarkupCompilePass1" AssemblyFile="$(MSBuildBinPath)\WPF\PresentationBuildTasks.dll"/>
+  <UsingTask TaskName="Microsoft.Build.Tasks.Windows.ResourcesGenerator" AssemblyFile="$(MSBuildBinPath)\WPF\PresentationBuildTasks.dll"/>
+  <ItemGroup>
+    <Ui Include="src\Studio.xaml"/>
+    <Refs Include="$(MSBuildBinPath)\mscorlib.dll;$(MSBuildBinPath)\System.dll;$(MSBuildBinPath)\System.Core.dll;$(MSBuildBinPath)\System.Xaml.dll;$(MSBuildBinPath)\WPF\WindowsBase.dll;$(MSBuildBinPath)\WPF\PresentationCore.dll;$(MSBuildBinPath)\WPF\PresentationFramework.dll"/>
+  </ItemGroup>
+  <Target Name="Bake">
+    <MakeDir Directories="work\markup"/>
+    <MarkupCompilePass1 Language="C#" LanguageSourceExtension=".cs" PageMarkup="@(Ui)" AssemblyName="NightCity" OutputType="WinExe" RootNamespace="NightCity.WelcomeDesk" OutputPath="work\markup\" References="@(Refs)" XamlDebuggingInformation="false" KnownReferencePaths="$(MSBuildBinPath)">
+       <Output ItemName="Compiled" TaskParameter="GeneratedBamlFiles"/>
+    </MarkupCompilePass1>
+    <ResourcesGenerator ResourceFiles="work\markup\src\Studio.baml" OutputPath="work\markup\" OutputResourcesFile="work\markup\Studio.g.resources"/>
+  </Target>
+</Project>
