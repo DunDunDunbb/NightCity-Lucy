@@ -1,4 +1,4 @@
-﻿// NightCity / Glide. A local, once-only presentation above one existing,
+// NightCity / Glide. A local, once-only presentation above one existing,
 // unmodified, foreground Codex window. No keyboard shortcuts or skip paths.
 // For --bench the player alone is moved completely outside the desktops.
 using System;
@@ -22,6 +22,8 @@ internal sealed partial class WelcomePlayer : NativeWindow {
     static readonly CultureInfo Invariant=CultureInfo.InvariantCulture;
     readonly string root=AppDomain.CurrentDomain.BaseDirectory;
     readonly bool test,bench,late,never,mustMark,recordStart;
+    const string RecordPrefix="--from-record=";
+    long watchedRecord;
     CodexLaunch startEvent;
     readonly long selected;
     readonly Stopwatch clock=Stopwatch.StartNew();
@@ -48,7 +50,13 @@ internal sealed partial class WelcomePlayer : NativeWindow {
 
     [STAThread] public static int Main(string[] args) {
         if(args.Length==1 && args[0]=="--check-record")return InspectEvents();
-        if(args.Length!=1 && Array.IndexOf(args,"--from-record")>=0)return 16;
+        foreach(var arg in args){
+            if(!arg.StartsWith("--from-record",StringComparison.Ordinal))continue;
+            long id;
+            if(args.Length!=1 || (arg!="--from-record"&&
+                (!arg.StartsWith(RecordPrefix,StringComparison.Ordinal)||
+                 !long.TryParse(arg.Substring(RecordPrefix.Length),NumberStyles.None,Invariant,out id)||id<=0)))return 16;
+        }
         bool created;
         using(var single=new System.Threading.Mutex(true,@"Local\NightCity_Glide",out created)){
             if(!created)return 11;
@@ -81,12 +89,14 @@ internal sealed partial class WelcomePlayer : NativeWindow {
         }catch{return 15;}
     }
     WelcomePlayer(string[] args) {
-        recordStart=args.Length==1 && args[0]=="--from-record";
+        if(args.Length==1 && args[0].StartsWith(RecordPrefix,StringComparison.Ordinal))
+            watchedRecord=long.Parse(args[0].Substring(RecordPrefix.Length),Invariant);
+        recordStart=watchedRecord>0 || args.Length==1 && args[0]=="--from-record";
         bench=Array.IndexOf(args,"--bench")>=0;
         late=bench && Array.IndexOf(args,"--late")>=0;
         never=bench && Array.IndexOf(args,"--never")>=0;
         mustMark=Array.IndexOf(args,"--require-mark")>=0;
-        test=bench||recordStart||Array.IndexOf(args,"--test")>=0;
+        test=bench||(recordStart&&watchedRecord==0)||Array.IndexOf(args,"--test")>=0;
         foreach(string arg in args)if(arg.StartsWith("--hwnd="))selected=long.Parse(arg.Substring(7));
         // In capture mode the automatic navigation candidate can sit
         // under the privacy matte. Use the actual verified titlebar toggle
@@ -248,6 +258,7 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             changedSize++;
             film.Layout(b.Width,b.Height);
             if(fadeQ>=0&&chosen!=null)settled=false;
+            if(fadeQ<0)searchAt=-1;
         }
         return true;
     }
@@ -259,7 +270,7 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             X=x,Y=y,Width=box.Width,Height=box.Height});
         if(!SetLayeredWindowAttributes(Handle,0,255,2))return false;
         film=new WelcomeLayer();
-        film.Init(Handle,box.Width,box.Height,Path.Combine(root,Master),true);
+        film.Init(Handle,box.Width,box.Height,Path.Combine(root,Master),true,options.Scene=="ink");
         if(!Guard() || !SetWindowPos(Handle,new IntPtr(bench?-2:-1),x,y,box.Width,box.Height,0x210))return false;
         Box actual;
         return GetWindowRect(Handle,out actual) && actual.x==x && actual.y==y && actual.Width==box.Width &&
@@ -284,7 +295,9 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             int error=Math.Abs(w-rect.Width)+Math.Abs(h-rect.Height);
             if(error<best){best=error;origin=rect;name=labels[k];}
         }
-        return best<=2;
+        // Fractional monitor scaling may leave a one or two pixel border
+        // on each axis. Keep the physical origin, never fit to a guessed DPI.
+        return Math.Abs(origin.Width-w)<=2&&Math.Abs(origin.Height-h)<=2;
     }
     sealed class Sample {
         internal Box size;
@@ -304,7 +317,10 @@ internal sealed partial class WelcomePlayer : NativeWindow {
     MarkLocator.Match chosen;
     Sample opening;
     int relocations,changedSize,rechecks;
+    volatile bool sawMark;
     bool settled;
+    double searchAt=-1;
+    bool singleLock;
     bool CaptureStable(Sample frame,double now) {
         return !blank && frame!=null && Ready(now) && frame.size.Same(box) && Math.Abs(frame.sidebar-state.sidebar)<=2 &&
                now-frame.at<=.81 && frame.at<=now+.065;
@@ -313,9 +329,31 @@ internal sealed partial class WelcomePlayer : NativeWindow {
         return a!=null && b!=null && Math.Abs(a.X-b.X)<=1.45 && Math.Abs(a.Y-b.Y)<=1.45 && Math.Abs(a.Size-b.Size)<=1.7;
     }
     static bool Confirmed(Sample a){return a!=null && a.hit!=null && a.streak>=2;}
-    // Geometry and theme only. Never use a captured window as a visual.
-    // No copies of its content are written. Require two fresh, mutually
-    // consistent logo measurements, including after a live resize.
+    // Back up the normal, two-frame lock with a separate structural signal.
+    // A stationary Electron surface may only present one frame. Only a clear
+    // contour in that frame, corroborated by the *later* composer location,
+    // may substitute for a second sample. Never manufacture a landing point.
+    static bool ComposerAgrees(MarkLocator.Match m,Rect edit,int width,int height){
+        if(m==null||m.Confidence<.935||edit.IsEmpty||edit.Width<120||edit.Height<12||
+           edit.X<0||edit.Width>width+4||edit.Top<=0||edit.Top>=height||
+           m.Size<18||m.Size>Math.Min(240,height*.23)||m.Y<height*.18||
+           m.Y+m.Size*.65>=edit.Top||m.X-m.Size*.6<=0||m.X+m.Size*.6>=width)return false;
+        return Math.Abs((edit.X+edit.Width*.5)-m.X)<=Math.Max(38,Math.Max(m.Size*1.12,edit.Width*.093));
+    }
+    bool Lockable(Sample frame,double now) {
+        if(frame==null||frame.hit==null||!Ready(now)||blank||!frame.size.Same(box))return false;
+        if(Confirmed(frame)&&CaptureStable(frame,now))return true;
+        var nav=state;
+        return frame.origin!="unmatched"&&now-frame.at>=.075&&StaticPaint(frame,now)&&
+            ComposerAgrees(frame.hit,nav.edit,box.Width,box.Height);
+    }
+    // A negative measurement is provisional while the title finishes its
+    // entrance. These bounds only apply to the no-match path.
+    static bool SearchFinished(double elapsed,Sample frame,double now) {
+        if(elapsed<.38)return false;
+        return frame==null || frame.hit==null || now-frame.at>=.245 || elapsed>=.64;
+    }
+    // Inspect only the verified window. No frame is saved or used as a visual.
     void ProbeWindow(){
         try{
             if(!Verified())return;
@@ -336,7 +374,13 @@ internal sealed partial class WelcomePlayer : NativeWindow {
                     bool exact=AsFrame(target,v,w,h,out origin,out basis);
                     if(!exact && (w<v.Width-100 || h<v.Height-115 || w>v.Width+86||h>v.Height+86))continue;
                     int side=nav.sidebar;
-                    var mark=exact?MarkLocator.Find(data,w,h,side):null;
+                    double center=double.NaN;
+                    if(exact&&!nav.edit.IsEmpty&&nav.edit.Width>=120&&nav.edit.Top>h*.3){
+                        Box outer;
+                        if(GetWindowRect(target,out outer))
+                            center=nav.edit.X+nav.edit.Width*.5+outer.x-origin.x;
+                    }
+                    var mark=exact?MarkLocator.Find(data,w,h,side,center):null;
                     if(mark!=null){
                         mark.X+=origin.x-v.x;mark.Y+=origin.y-v.y;
                         if(mark.X-mark.Size*.6<side-2 || mark.Y-mark.Size*.6<0 ||
@@ -350,9 +394,10 @@ internal sealed partial class WelcomePlayer : NativeWindow {
                         last.origin==basis && (Now-last.at)<.80 &&
                         ((mark==null && last.hit==null)||SamePlace(mark,last.hit));
                     var next=new Sample{size=v,origin=basis,fw=w,fh=h,at=Now-age,sidebar=side,rgb=rgb,hit=mark,streak=pair?last.streak+1:1};
+                    if(mark!=null)sawMark=true;
                     paintCount++;
                     latest=next;blank=false;
-                    if(stop.WaitOne(fadeQ<0?78:38))return;
+                    if(stop.WaitOne(fadeQ<0&&pair&&mark!=null?73:35))return;
                 }
             }
         }catch(Exception e){if(!stop.WaitOne(0)&&!endFeed)feedError=e.HResult==0?-1:e.HResult;}
@@ -360,14 +405,19 @@ internal sealed partial class WelcomePlayer : NativeWindow {
     void Abort(string reason,int number) {result=reason;code=number;}
     void BeginFade(double pos,Sample fact){
         if(!Verified() || !Ready(Now) || !Guard())return;
-        if(fact!=null&&!CaptureStable(fact,Now))return;
-        var paint=fact??latest;
-        if(fact==null&&(mustMark||never||state.count<3||!Ready(Now)||!StaticPaint(paint,Now)))return;
+        if(fact==null||fact!=latest||never||blank)return;
+        double checkedAt=Now;
+        bool live=CaptureStable(fact,checkedAt);
+        if(!live&&(!StaticPaint(fact,checkedAt)||!Ping()))return;
+        if(fact!=latest||!Ready(Now)||!Guard()||!fact.size.Same(box))return;
+        var paint=fact;
+        bool useMark=Lockable(fact,Now)&&film.HasVector;
+        if(!useMark&&(mustMark||searchAt<0||!SearchFinished(Now-searchAt,fact,Now)))return;
         stableCount=state.count;
         theme=paint.rgb;
         drawableAt=paint.at;
         opening=fact;
-        bool useMark=Confirmed(fact) && film.HasVector;
+        singleLock=useMark&&!Confirmed(fact);
         double light=(.2126*(theme>>16)+.7152*((theme>>8)&255)+.0722*(theme&255))/255.0;
         span=useMark?Style.Span+.135*WelcomeLayer.Curve((light-.12)/.79):1.072+.235*WelcomeLayer.Curve((light-.12)/.79);
         SetWindowLongW(Handle,ExStyle,GetWindowLongW(Handle,ExStyle)|Through|NonActivating);
@@ -382,7 +432,9 @@ internal sealed partial class WelcomePlayer : NativeWindow {
         if(!bench){atEdit=ReachesApp(state.edit);atSide=ReachesApp(SideTarget);}
     }
     void Play(){
-        checker=Worker(CheckUI);
+        // Do not traverse the app's UI tree while the line art is being drawn.
+        // Guard still tracks window identity, size and focus on every iteration.
+        if(options.Scene!="ink")checker=Worker(CheckUI);
         if(!Place()){Abort("placement-failed",3);return;}
         if(bench){Directory.CreateDirectory("checks");observer=Worker(MeasureSurface);}
         double load=Now;
@@ -415,6 +467,7 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             if(!Guard()){Abort("target-left",3);return;}
             double now=Now;
             double position=film.Position-1.80;
+            if(checker==null && position>=.12)checker=Worker(CheckUI);
             if(!lit){
                 double elapsed=position+options.Delay;
                 film.Startup(elapsed);
@@ -429,20 +482,16 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             if(now-advanced>.85 || Qpc-firstQ>=18.85){Abort("playback-timeout",5);return;}
             if(fadeQ<0){
                 if(Ready(now) && stableAt<0)stableAt=now;
-                if(!never && capture==null && position>=gate-.91 && Ready(now))capture=Worker(ProbeWindow);
+                if(!never && capture==null && position>=gate-1.10 && Ready(now))capture=Worker(ProbeWindow);
                 var fact=latest;
-                if(position>=gate && !never && CaptureStable(fact,now) && feedError==0){
-                    bool enough=Confirmed(fact) && film.HasVector;
-                    if(enough || (!mustMark && (fact.hit==null && fact.streak>=2 || position>gate+.34)))
+                if(position>=gate && !never && Ready(now) &&
+                   (CaptureStable(fact,now)||StaticPaint(fact,now))){
+                    if(searchAt<0)searchAt=now;
+                    double elapsed=now-searchAt;
+                    if((film.HasVector&&Lockable(fact,now))||(!mustMark&&SearchFinished(elapsed,fact,now))){
                         BeginFade(position,fact);
-                }
-                // Some Windows configurations do not supply frame updates
-                // for an idle window. A positive paint result, three recent
-                // UIA probes, a ping and matching bounds still allow
-                // a plain fade. Never infer a target logo from these signals.
-                if(fadeQ<0 && !never && !mustMark && position>=gate+.52 &&
-                   Ready(now) && StaticPaint(fact,now) && (feedError!=0||!CaptureStable(fact,now)) && Verified() && Ping()){
-                    BeginFade(position,null);
+                    }
+                    if(fadeQ<0&&!mustMark)film.PrepareExit(elapsed);
                 }
                 if(fadeQ<0 && (position>LastGate||feedError!=0&&position>gate+.80)){
                     // This is a failed launch, never an accepted handoff.
@@ -463,7 +512,7 @@ internal sealed partial class WelcomePlayer : NativeWindow {
                 fadeProgress=t/span;
                 if(chosen!=null&&fadeProgress<.68){
                     var fact=latest;
-                    if(Confirmed(fact)&&CaptureStable(fact,now)){
+                    if(Lockable(fact,now)){
                         if(!SamePlace(chosen,fact.hit)){
                             chosen=fact.hit;
                             film.Refine(chosen,fadeProgress);
@@ -514,20 +563,42 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             }
         } catch(Exception e){ File.WriteAllText("checks/observer-error.txt",e.GetType().Name+" "+e.HResult); }
     }
+    byte Outcome(){
+        if(code==0 && result=="live-completed"){
+            if(chosen!=null&&settled&&fadeProgress>=1&&film!=null&&
+               Math.Abs(film.X-chosen.X)<.6&&Math.Abs(film.Y-chosen.Y)<.6&&
+               Math.Abs(film.Edge-chosen.Size)<.6)return LandingStatus.Aligned;
+            if(chosen!=null)return LandingStatus.Unverified;
+            if(sawMark&&film!=null&&!film.HasVector)return LandingStatus.Unavailable;
+            return sawMark?LandingStatus.Unstable:LandingStatus.NoMark;
+        }
+        if(code==2||code==3||code==13)return LandingStatus.Interrupted;
+        if(code==4||code==17)return LandingStatus.Unavailable;
+        if(code==5){
+            if(stableAt<0)return LandingStatus.NotReady;
+            return paintCount==0||blank?LandingStatus.NoFrame:LandingStatus.TimedOut;
+        }
+        return LandingStatus.Unverified;
+    }
     int Run(){
         Directory.SetCurrentDirectory(root);
         if(!File.Exists(Master))return 4;
         options=Style.Read(root);
+        bool started=false;
         try{
             if(recordStart){
-                startEvent=CodexLaunch.Current();
+                startEvent=CodexLaunch.Current(watchedRecord);
                 if(startEvent==null){Abort("no-fresh-main-launch",12);return code;}
             }
             while(!FindTarget() && Now<(recordStart?16:selected!=0?1:25))Thread.Sleep(recordStart?28:70);
             if(target==IntPtr.Zero || !Verified()){Abort("no-codex-target",2);}
             else if(recordStart&&(!startEvent.Owns(pid)||!startEvent.VerifyProcess()))Abort("target-instance-changed",13);
-            else if(recordStart&&!startEvent.Consume(Path.Combine(root,"checks")))Abort("already-seen",14);
-            else {timeBeginPeriod(1);try{Play();}finally{timeEndPeriod(1);}}
+            else if(recordStart&&watchedRecord==0&&!startEvent.Consume(Path.Combine(root,"checks")))Abort("already-seen",14);
+            else {
+                started=!test&&!bench;
+                if(started)LandingStatus.Report(root,LandingStatus.Playing);
+                timeBeginPeriod(1);try{Play();}finally{timeEndPeriod(1);}
+            }
         } catch(Exception e){Abort(e.GetType().Name+"-"+e.HResult.ToString("X8"),6);}
         finally {
             stop.Set();
@@ -541,6 +612,7 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             afterSide=after&&ReachesApp(SideTarget);afterEdit=after&&ReachesApp(state.edit);
             exitMs=(Qpc-closedQ)*1000;
             if(!bench && code==0 && (!before||!after||!afterEdit))Abort("handoff-unverified",8);
+            if(started)LandingStatus.Report(root,Outcome());
             if(test)try{Log();}catch {code=7;}
             if(film!=null)film.Dispose();
             if(observer!=null)observer.Join(500);
@@ -568,6 +640,7 @@ internal sealed partial class WelcomePlayer : NativeWindow {
             opening==null?"none":opening.origin,film!=null&&film.HasVector,film==null?"none":film.VectorError,relocations,changedSize,rechecks);
         if(chosen!=null)log.AppendFormat(Invariant,"markX={0:F3} markY={1:F3} markSize={2:F3} confidence={3:F4} paper={4:X6} ink={5:X6} actualX={6:F3} actualY={7:F3} actualSize={8:F3}\r\n",
             chosen.X,chosen.Y,chosen.Size,chosen.Confidence,chosen.Paper,chosen.Ink,film.X,film.Y,film.Edge);
+        log.AppendFormat(Invariant,"singleLock={0}\r\n",singleLock);
         log.AppendFormat(Invariant,"caption={0} captionError={1}\r\n",film==null?0:film.CaptionRuns,film==null?"none":film.CaptionError);
         log.AppendFormat(Invariant,"face={0}\r\n",film==null?"none":film.CaptionFace);
         if(recordStart)log.AppendFormat(Invariant,"sourceEvent=201 eventValidated={0} windowBound={1}\r\n",startEvent!=null,target!=IntPtr.Zero);

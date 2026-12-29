@@ -47,7 +47,7 @@ sealed class LiveLayerCheck:NativeWindow {
     if(!SetLayeredWindowAttributes(host.Handle,0,255,2))return false;
     double open=Now;
     using(var film=new WelcomeLayer()){
-        film.Init(host.Handle,w,h,Path.GetFullPath("app/Resources/Ink-Stream.mp4"),true);
+        film.Init(host.Handle,w,h,Path.GetFullPath("app/Resources/Ink-Stream.mp4"),true,ink);
         film.Startup(0);
         if(!film.HasVector||film.CaptionError!="none")throw new Exception("Overlay initialization failed.");
         if(!SetWindowPos(host.Handle,new IntPtr(-2),x,0,w,h,0x250))return false;
@@ -67,6 +67,9 @@ sealed class LiveLayerCheck:NativeWindow {
         double rest=Now+.125;
         while(Now<rest){Pump();Drain(feed);}
         double start=Now,fade=-1,tick=0,max=0,last=-9,wall=0;
+        long previous=0,lastFingerprint=-1;
+        double peakGap=0;
+        int changes=0,over25=0;
         var m=new MarkLocator.Match{X=747,Y=306,Size=37.63,Paper=0x171819,Ink=0x5D5D5E,Confidence=1};
         film.Play();
         while(Now-start<10){
@@ -85,6 +88,20 @@ sealed class LiveLayerCheck:NativeWindow {
                 double alpha=0,avg=0;int t=0;
                 for(int k=0;k<px.Length;k+=1276){alpha+=px[k+3];avg+=px[k+1];t++;}
                 alpha/=t;avg=alpha>.1?avg/t*255/alpha:0;
+                // Compare actual output samples during the ink-to-color transition.
+                // Opacity changes and repeated DWM paints do not count as new frames.
+                if(ink && elapsed>=.22 && elapsed<1.90 && alpha>=254){
+                    long fingerprint=0;
+                    unchecked {for(int k=0;k<px.Length;k+=3988)fingerprint=fingerprint*31+px[k+1];}
+                    if(fingerprint!=lastFingerprint){
+                        if(previous>0){
+                            double gap=(stamp-previous)*.0001;
+                            if(gap>25)over25++;
+                            peakGap=Math.Max(gap,peakGap);
+                        }
+                        lastFingerprint=fingerprint;previous=stamp;changes++;
+                    }
+                }
                 if(elapsed<.6 && alpha>20){
                     if(!first){Console.WriteLine("First visible own-layer sample: elapsed="+elapsed.ToString("F3")+" mean green="+avg.ToString("F1"));first=true;}
                     minimum=Math.Min(minimum,avg);maximum=Math.Max(maximum,avg);samples++;
@@ -102,10 +119,16 @@ sealed class LiveLayerCheck:NativeWindow {
                 fades++;
                 if(tick>=1){wall=Now-start;break;}
             }
-            Thread.Sleep(6);
+            Thread.Sleep(ink&&elapsed<2?1:6);
         }
         Console.WriteLine("real-time updates="+count+" text="+glyph+" fade="+fades+" peak media delta="+max.ToString("F4")+" duration="+wall.ToString("F3")+" landing="+film.X+","+film.Y+","+film.Edge);
         Console.WriteLine("Early valid samples="+samples+" luminance proxy min="+minimum.ToString("F2")+" max="+maximum.ToString("F2")+" midstream alpha gaps="+outside+" end clear="+clear);
+        if(ink){
+            Console.WriteLine("Ink surface="+(film.DirectFrames?"D3D11":"system")+" distinct="+changes+
+                " max sample gap ms="+peakGap.ToString("F2",ci)+" gaps above 25ms="+over25);
+            // Sampling cadence depends on the display, driver and desktop load.
+            if(changes<12||peakGap>500)return false;
+        }
         if(!first||outside!=0||!clear||minimum<(ink?10:65))return false;
         if(count<90||glyph<65||fades<50||Math.Abs(wall-(4.58+(ink?1.8:0)))>.45||Math.Abs(film.X-m.X)>.02||Math.Abs(film.Edge-m.Size)>.02)return false;
     }

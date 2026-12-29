@@ -113,7 +113,7 @@ class Checks {
     [STAThread]static int Main(string[] args){
         try{
             Config();Layouts(Path.GetFullPath("app/Resources"));
-            WelcomePlayer.ControlTest();
+            WelcomePlayer.ControlTest();LandingChecks.Run();WatchChecks.Run();
             Console.WriteLine("PASS "+checks+" checks; offline only.");return 0;
         }catch(Exception x){Console.WriteLine(x);return 1;}
     }
@@ -137,6 +137,48 @@ internal sealed partial class WelcomePlayer {
         p.hit=new MarkLocator.Match{X=10,Y=15,Size=40};
         Checks.Assert(!Confirmed(p)&&!Confirmed(null),"no guess");
         p.streak=2;Checks.Assert(Confirmed(p),"two stable positions");
+        p.size=instance.box;
+        u.usable=true;u.count=3;u.at=6.25;u.edit=new System.Windows.Rect(384,510,700,96);
+        p.hit=new MarkLocator.Match{X=735,Y=285,Size=48,Confidence=.99};
+        p.origin="extended";p.at=5.21;p.streak=1;
+        Checks.Assert(instance.Lockable(p,6.33),"stationary mark confirmed by composer");
+        u.edit=new System.Windows.Rect(25,510,530,86);
+        Checks.Assert(!instance.Lockable(p,6.33),"wrong horizontal pane");
+        u.edit=new System.Windows.Rect(384,252,700,86);
+        Checks.Assert(!instance.Lockable(p,6.33),"image below top of composer");
+        u.edit=new System.Windows.Rect(384,510,700,96);
+        p.hit.Confidence=.89;
+        Checks.Assert(!instance.Lockable(p,6.33),"weak single sample");
+        p.hit.Confidence=.99;p.origin="unmatched";
+        Checks.Assert(!instance.Lockable(p,6.33),"unmapped surface");
+        p.origin="client";p.at=6.31;
+        Checks.Assert(!instance.Lockable(p,6.33),"not followed by independent probe");
+        p.at=5.21;p.size.r+=2;
+        Checks.Assert(!instance.Lockable(p,6.33),"resized after single frame");p.size.r-=2;
+        instance.blank=true;Checks.Assert(!instance.Lockable(p,6.33),"discard after blank frame");instance.blank=false;
+        p.at=4.01;Checks.Assert(!instance.Lockable(p,6.33),"never use stale mark");
+        p.at=6.25;p.streak=2;
+        Checks.Assert(instance.Lockable(p,6.33),"normal paired lock");
+        Checks.Assert(!SearchFinished(.10,null,6.33),"wait while title may enter");
+        Checks.Assert(!SearchFinished(.39,p,6.33),"allow a new late mark to settle");
+        Checks.Assert(SearchFinished(.67,p,6.33),"bounded search");
+        p.hit=null;
+        Checks.Assert(SearchFinished(.39,p,6.33)&&!instance.Lockable(p,6.33),"no mark no target");
+        instance.code=0;instance.result="live-completed";
+        Checks.Assert(instance.Outcome()==LandingStatus.NoMark,"fallback has a distinct result");
+        instance.sawMark=true;
+        Checks.Assert(instance.Outcome()==LandingStatus.Unstable,"unstable result");
+        string path=Path.GetFullPath("work/status-test-"+Guid.NewGuid().ToString("N"));
+        Checks.Assert(LandingStatus.Read(path)==LandingStatus.Idle,"no global history");
+        using(var owner=LandingStatus.Hold(path)){
+            Checks.Assert(owner!=null,"status available");
+            LandingStatus.Report(path+Path.DirectorySeparatorChar,LandingStatus.Aligned);
+            Checks.Assert(LandingStatus.Read(path)==LandingStatus.Aligned,"volatile status result");
+            Checks.Assert(LandingStatus.Read(path+"other")==LandingStatus.Idle,"does not cross installations");
+            LandingStatus.Report(path,LandingStatus.NoMark);
+            Checks.Assert(LandingStatus.Read(path)==LandingStatus.NoMark,"last value only");
+        }
+        Checks.Assert(LandingStatus.Read(path)==LandingStatus.Idle,"release status on exit");
         instance.stop.Dispose();
         Console.WriteLine("PASS readiness snapshots, no external application or desktop inspected.");
     }

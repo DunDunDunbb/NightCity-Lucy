@@ -1,4 +1,4 @@
-﻿// Standalone, user-initiated launcher. No startup registration or background watcher.
+// Explicit launch path. The optional tray listener never activates Codex itself.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -8,8 +8,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("NightCity")]
 [assembly:AssemblyProduct("NightCity · Lucy")]
 [assembly:AssemblyDescription("NightCity · Windows 开屏预览与个性化")]
-[assembly:AssemblyVersion("1.1.0.0")]
-[assembly:AssemblyFileVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.2.3.0")]
+[assembly:AssemblyFileVersion("1.2.3.0")]
 
 namespace NightCity.WelcomeDesk {
 internal static class ShareHost {

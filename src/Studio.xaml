@@ -1,4 +1,4 @@
-﻿<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Name="Shell" Width="1016" Height="664" Background="#101319" TextElement.Foreground="#F1F5FB" TextElement.FontFamily="Segoe UI, Microsoft YaHei UI" TextElement.FontSize="14" SnapsToDevicePixels="True">
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Name="Shell" Width="1016" Height="664" Background="#101319" TextElement.Foreground="#F1F5FB" TextElement.FontFamily="Segoe UI, Microsoft YaHei UI" TextElement.FontSize="14" SnapsToDevicePixels="True">
 <Grid.Resources>
     <SolidColorBrush x:Key="Soft" Color="#9CA9BC"/>
     <SolidColorBrush x:Key="Line" Color="#292F3B"/>
@@ -36,13 +36,15 @@
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="Switch" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#DCE7F5"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
-        <Grid Background="Transparent" Height="29">
+        <StackPanel Orientation="Horizontal" Background="Transparent" Height="29">
           <Border Name="Rail" Width="38" Height="21" CornerRadius="12" Background="#444E5F" BorderBrush="#11202F" BorderThickness="1">
             <Ellipse Name="Dot" Fill="#F0F7FF" Width="15" Height="15" HorizontalAlignment="Left" Margin="2,0"/>
           </Border>
-        </Grid>
+          <ContentPresenter VerticalAlignment="Center"/>
+        </StackPanel>
         <ControlTemplate.Triggers>
           <Trigger Property="IsChecked" Value="True">
             <Setter TargetName="Rail" Property="Background" Value="{StaticResource Accent}"/>
@@ -250,11 +252,20 @@
 </Grid>
 <Border Grid.Row="2" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Background="#13171F">
   <Grid Margin="27,0">
-   <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-     <CheckBox Name="Quick" Style="{StaticResource Switch}" ToolTip="开启并保存后，双击 NightCity 即可启动。按住 Shift 打开设置。" AutomationProperties.Name="下次直接启动"/>
-     <TextBlock VerticalAlignment="Center" Margin="10,0,0,0" FontSize="13.5">下次直接启动</TextBlock>
-     <Border Height="16" VerticalAlignment="Center" Width="1" Margin="16,0" Background="#384253"/>
-     <TextBlock Name="Status" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis" MaxWidth="381"/>
+   <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="565">
+     <StackPanel Orientation="Horizontal">
+       <CheckBox Name="Watch" Style="{StaticResource Switch}" ToolTip="在托盘等待 Codex 主程序启动。不会记录键盘或聊天内容。" AutomationProperties.Name="静默监听">
+         <TextBlock Margin="9,0,0,0" Foreground="#DCE7F5" FontSize="13.5">静默监听</TextBlock>
+       </CheckBox>
+       <CheckBox Name="Login" Style="{StaticResource Switch}" Margin="25,0,0,0" ToolTip="登录 Windows 后自动运行监听，不会打开 Codex。开启时一并启用静默监听。" AutomationProperties.Name="开机自启">
+         <TextBlock Margin="9,0,0,0" Foreground="#DCE7F5" FontSize="13.5">开机自启</TextBlock>
+       </CheckBox>
+       <Border Width="1" Height="14" Margin="23,0" Background="#384253"/>
+       <CheckBox Name="Quick" Style="{StaticResource Switch}" ToolTip="双击 NightCity 直接播放并启动 Codex。按住 Shift 可返回设置。" AutomationProperties.Name="下次直接启动">
+         <TextBlock Margin="9,0,0,0" Foreground="#DCE7F5" FontSize="13.5">下次直接启动</TextBlock>
+       </CheckBox>
+     </StackPanel>
+     <TextBlock Name="Status" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis" FontSize="12.5" Margin="1,3,0,0"/>
    </StackPanel>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
      <Button Name="Defaults" Style="{StaticResource B}" Content="恢复默认" Foreground="#A8B9CC" Width="93" Height="40" Margin="0,0,12,0"/>

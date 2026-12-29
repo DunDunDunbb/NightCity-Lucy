@@ -10,7 +10,7 @@ import uuid
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE_SHA = "cb2e2d969f654e55ef629f32c8ca184a38b7b2f5d6b9bd456928b6c42f8cd62e"
+ARCHIVE_SHA = "711e04494129edd1cc27c1080c876a39fe7662f2f4a7a300f322837dd077ced5"
 PLAYER = "Resources/Glide-Welcome.exe"
 EDITOR = "NightCity.exe"
 
@@ -49,16 +49,21 @@ def canonical(data, player=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("zip", type=Path, help="NightCity-Lucy-1.1-Win64.zip")
+    parser.add_argument("zip", type=Path, help="NightCity-Lucy-1.2.3-Win64.zip")
     args = parser.parse_args()
     if fingerprint(args.zip.read_bytes()).lower() != ARCHIVE_SHA:
-        raise ValueError("Expected the original v1.1.0 archive")
+        raise ValueError("Expected the original v1.2.3 archive")
     with ZipFile(args.zip) as archive:
         def release(name):
             return archive.read("NightCity Lucy/" + name)
 
         def built(name):
             return (ROOT / "app" / name).read_bytes()
+
+        for name in ("Resources/Ink-Stream.mp4", "Resources/Studio.frames"):
+            if fingerprint(built(name)) != fingerprint(release(name)):
+                raise ValueError(f"Different media in {name}")
+            print(f"PASS {name} matches exactly")
 
         for name in (PLAYER, EDITOR):
             published = canonical(release(name), release(PLAYER) if name == EDITOR else None)

@@ -55,6 +55,25 @@ class LayoutCheck{
             Pump(430);Paint("writing");Pump(900);
             Paint("studio");
             Paint("studio-125",1.25);Paint("studio-150",1.5);Paint("studio-200",2.0);
+            var watch=win.Find<CheckBox>("Watch");var login=win.Find<CheckBox>("Login");
+            Check(watch.IsChecked==false&&login.IsChecked==false,"sharing defaults");
+            foreach(var key in new[]{"Watch","Login","Quick"}){
+                var caption=(TextBlock)win.Find<CheckBox>(key).Content;
+                var brush=caption.Foreground as SolidColorBrush;
+                Check(brush!=null&&brush.Color.G>180&&caption.ActualWidth>40,"legible "+key);
+            }
+            login.IsChecked=true;login.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Check(watch.IsChecked==true&&login.IsChecked==true,"auto enable");
+            Paint("watch-pending");
+            Click("Save");Check(WatchControl.testState==3,"listener saved");
+            Paint("watch-on");
+            login.IsChecked=false;login.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Check(watch.IsChecked==true,"disable boot only");
+            Click("Save");Check(WatchControl.testState==1,"session only");
+            login.IsChecked=true;login.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            watch.IsChecked=false;watch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Check(login.IsChecked==false,"login off with listener");
+            Click("Save");Check(WatchControl.testState==0,"disable");
             var fonts=win.Find<ComboBox>("Typeface");
             Check(fonts.Items.Count==10,"fonts");Check(win.Find<Grid>("Film").Children.Count==1,"film missing");
             Check(win.Find<Button>("Play").IsEnabled,"no atlas");

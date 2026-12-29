@@ -1,5 +1,5 @@
 // NightCity / Glide. Read-only, one-shot launch validation.
-// This module has no subscriptions, task registration code, service or background loop.
+// WatchTray listens only to this AppModel query. These validators are shared.
 // It never launches or modifies a target app. It checks one existing Windows event.
 using System;
 using System.IO;
@@ -89,11 +89,11 @@ internal sealed class CodexLaunch {
             }
         }catch{return false;}
     }
-    internal static CodexLaunch Current(){
+    internal static CodexLaunch Current(long number=0){
         foreach(var item in Recent(6)){
             var age=(DateTime.UtcNow-item.When).TotalSeconds;
             if(age>MaxAge)break;
-            if(Fresh(age)&&item.VerifyProcess())return item;
+            if((number==0||item.Number==number)&&Fresh(age)&&item.VerifyProcess())return item;
         }
         return null;
     }

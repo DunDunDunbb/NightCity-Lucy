@@ -1,20 +1,33 @@
 # NightCity Lucy
 
-给 Windows 版 Codex 加一段冰蓝色开场。Lucy 的线稿逐渐显色，镜头收暗，Codex 标志和你的手写签名依次浮现。窗口准备好后，动画自然淡出。
+给 Windows 版 Codex 加一段冰蓝色开场。Lucy 的线稿随发梢和雪景一起显色，镜头收暗，Codex 标志和你的手写签名依次浮现。新对话准备好后，标志落到窗口里的灰色图标上。
 
-**[下载 Windows 11 x64 便携版 · 88 MB](https://github.com/DunDunDunbb/NightCity-Lucy/releases/download/v1.1.0/NightCity-Lucy-1.1-Win64.zip)**　·　[发布记录](https://github.com/DunDunDunbb/NightCity-Lucy/releases/latest)　·　[构建源码](docs/BUILD.md)　·　[English](docs/README.en.md)
+**[下载 Windows 11 x64 便携版 · v1.2.3 · 86 MiB](https://github.com/DunDunDunbb/NightCity-Lucy/releases/download/v1.2.3/NightCity-Lucy-1.2.3-Win64.zip)**　·　[更新说明与校验值](https://github.com/DunDunDunbb/NightCity-Lucy/releases/tag/v1.2.3)　·　[构建源码](docs/BUILD.md)　·　[English](docs/README.en.md)
 
-![从 Lucy 蓝色线稿到冰蓝原画，再到 Codex 标志和手写欢迎语的动画预览](docs/opening.webp)
+![从 Lucy 线稿显色到 Codex 标志、手写欢迎语及灰色图标的动画预览](docs/opening.webp)
 
-*上图为压缩后的循环预览。实际开屏只播放一次。压缩包附带 4K 60 FPS 无声样片，片尾用纯色背景演示图标落点。*
+*网页展示压缩后的循环预览。实际开屏每次启动只播放一次。包内附 4K 60 FPS 无声样片，片尾用纯色背景演示图标落点。*
 
-## 第一次用，三步就好
+## 第一次使用
 
-1. **下载** [NightCity-Lucy-1.1-Win64.zip](https://github.com/DunDunDunbb/NightCity-Lucy/releases/download/v1.1.0/NightCity-Lucy-1.1-Win64.zip)，完整解压到可写的本地文件夹。GitHub 的 `Source code` 压缩包仅供开发使用。
-2. **双击 `NightCity.exe`**，把默认的 `Welcome ：）` 改成你的名字。按 **F11** 全屏试播，按 **Esc** 返回。试播无需安装或打开 Codex。
-3. **启动 Codex**。先安装并登录 Windows 桌面版 Codex，再从 NightCity 面板点击「启动 Codex」。想下次直接播放，勾选「下次直接启动」并保存。以后从 `NightCity.exe` 进入，按住 **Shift** 再双击即可回到设置。
+1. 下载 [NightCity-Lucy-1.2.3-Win64.zip](https://github.com/DunDunDunbb/NightCity-Lucy/releases/download/v1.2.3/NightCity-Lucy-1.2.3-Win64.zip)，完整解压到一个可写、打算长期保留的文件夹。GitHub 自动生成的 `Source code` 只包含源码。
+2. 双击 `NightCity.exe`，把 `Welcome ：）` 换成你的名字。按 **F11** 全屏试播，按 **Esc** 返回。试播无需安装 Codex。
+3. 确认已安装并登录 Windows 桌面版 Codex，选择一种启动方式。
 
-原来的 Codex 图标仍然直接打开官方应用。NightCity 是独立的非官方启动器，不修改客户端、不注册开机启动项或后台服务。
+| 你想怎么打开 | 在设置里怎么选 |
+| --- | --- |
+| 继续点 Codex 原图标 | 开启「静默监听」，点击「保存设置」。希望下次登录 Windows 后自动生效，再开启「开机自启」 |
+| 从 NightCity 打开 | 点击「启动 Codex」。开启「下次直接启动」并保存后，双击 `NightCity.exe` 可直接启动。按住 **Shift** 再双击可返回设置 |
+
+**从原图标测试时，请先完整退出 Codex 再重新打开。** 只有新启动的主进程进入前台才播放。切回已有窗口不会重播。
+
+### 监听、退出和升级
+
+静默监听和开机自启默认关闭。启用开机自启后，当前用户的启动文件夹会多出 `NightCity Lucy.lnk`。它只启动托盘监听，不会自动打开 Codex。官方图标和客户端保持原样。
+
+- 双击托盘月亮图标打开设置。右键可查看「上次开屏」、暂停、恢复或退出。
+- 登录后没有托盘图标时，检查 Windows「设置 → 应用 → 启动」里是否禁用了 NightCity Lucy。
+- 更新或移动目录前，先在旧版托盘选择「停用监听并移除自启」，退出设置面板。将新版解压到新目录。想保留签名时，可在首次启动前从旧版 `Resources` 复制 `Welcome.txt`、`Welcome.font` 和 `Welcome.style`，之后按需重新开启监听。
 
 ## 把欢迎语换成自己的签名
 
@@ -35,7 +48,9 @@
 
 **为什么没对齐到新对话图标？**
 
-空白新对话里，如果能连续定位到原生图标，动画会向它靠拢。在已有对话、布局变化或无法可靠定位时，程序会柔和淡出。请让 Codex 在开屏时保持前台。
+请在开屏时让 Codex 保持前台。「线稿显色」和「冰蓝原画」都支持移动到新对话的灰色图标。图标出现稍晚时，收光期间会继续查找。如果窗口只绘制了一帧，程序还会用输入框位置和稳定的界面状态核验。
+
+右键托盘月亮图标可以查看「上次开屏」。只有确认落点并完成交接才显示「已对齐新对话图标」。在已有对话或没有可靠目标时，开屏会柔和淡出。托盘仅在内存保留一个状态，退出后清除。
 
 **为什么「启动 Codex」按钮是灰色的？**
 
@@ -43,15 +58,15 @@
 
 **画面清晰度和帧率如何？**
 
-面板使用缩小的画面缓存，方便拖动。全屏试播和开屏读取 3840 × 2160、60 FPS 的片源，实际清晰度与流畅度取决于显示器、系统媒体组件、显卡和负载。无需 Wallpaper Engine。
+面板使用缩小的画面缓存，方便拖动。全屏试播和开屏读取 3840 × 2160、60 FPS 的片源，实际清晰度与流畅度取决于显示器、系统媒体组件、显卡和负载。线稿开场优先使用 D3D11 共享纹理，设备不兼容时回退至系统视频表面。无需 Wallpaper Engine。
 
 **提示缺少资源，或者无法保存？**
 
-请先完整解压，保留 `NightCity.exe` 旁的 `Resources` 文件夹。配置保存在本地，请使用有写权限的普通文件夹。此版本为未签名的 x64 便携程序，可在 [发布页](https://github.com/DunDunDunbb/NightCity-Lucy/releases/tag/v1.1.0) 核对 SHA-256。
+请先完整解压，保留 `NightCity.exe` 旁的 `Resources` 文件夹。配置保存在本地，请使用有写权限的普通文件夹。程序为未签名的 x64 便携程序。可在 [发布页](https://github.com/DunDunDunbb/NightCity-Lucy/releases/tag/v1.2.3) 下载 `SHA256SUMS.txt` 核对压缩包。
 
 **会读取我的对话吗？**
 
-正常启动时，程序在本机检查目标窗口的控件状态，并在内存中分析窗口画面以判断就绪状态、主题色和标志位置。窗口里可能出现的对话内容不会保存或上传。预览使用随包素材。配置和上一份备份保存在 `Resources`，分享时请发送原始 ZIP。
+开启监听后，托盘应用只订阅指定 Codex 桌面应用的 Windows 启动事件，用进程、会话和前台归属过滤重复激活。开屏时，程序在本机检查目标窗口的控件状态，并在内存中分析窗口画面以判断就绪状态、主题色和标志位置。窗口里可能出现的对话内容不会保存或上传。预览使用随包素材。配置和上一份备份保存在 `Resources`，分享时请发送原始 ZIP。
 
 ## 开发与反馈
 

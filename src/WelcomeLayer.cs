@@ -1,4 +1,4 @@
-﻿// NightCity / Glide. One DWM visual for the footage. All opacity changes
+// NightCity / Glide. One DWM visual for the footage. All opacity changes
 // apply to this window only; the app below is never sampled for presentation.
 using System;
 using System.Runtime.InteropServices;
@@ -57,6 +57,9 @@ internal sealed class WelcomeLayer : IDisposable {
     internal double X,Y,Edge;
     CompositionSurfaceBrush brush;
     MediaPlayerSurface media;
+    FramePresenter presenter;
+    long cuedAt,startedAt;
+    internal bool DirectFrames {get{return presenter!=null;}}
     MediaSource src;
     MediaPlayer player;
     CompositionMaskBrush mask;
@@ -66,8 +69,28 @@ internal sealed class WelcomeLayer : IDisposable {
     internal volatile string failure;
     internal int width,height;
     internal double duration;
-    internal double Position {get{return player.PlaybackSession.Position.TotalSeconds;}}
-    internal void Init(IntPtr hwnd,int w,int h,string file,bool gradient) {
+    internal double Position {
+        get {
+            if(presenter!=null && (presenter.Failed ||
+               (startedAt!=0 && Stopwatch.GetTimestamp()-startedAt>Stopwatch.Frequency/3 && presenter.Stalled)))
+                SystemSurface();
+            return player.PlaybackSession.Position.TotalSeconds;
+        }
+    }
+    // A device can reject shared video textures, e.g. on a remote desktop.
+    // Keep the original MediaPlayer, source, clock, caption and transition.
+    void SystemSurface(){
+        if(presenter!=null){
+            presenter.Dispose();presenter=null;
+            if(player.IsVideoFrameServerEnabled)player.IsVideoFrameServerEnabled=false;
+        }
+        media=player.GetSurface(compositor);
+#if CLEAR
+        player.SetSurfaceSize(new Windows.Foundation.Size(3840,2160));
+#endif
+        brush.Surface=media.CompositionSurface;
+    }
+    internal void Init(IntPtr hwnd,int w,int h,string file,bool gradient,bool directInk=false) {
         if(DispatcherQueue.GetForCurrentThread()==null) {
             IntPtr q;
             Marshal.ThrowExceptionForHR(CreateDispatcherQueueController(new Opts {cb=12,thread=2,apartment=2},out q));
@@ -93,7 +116,7 @@ internal sealed class WelcomeLayer : IDisposable {
             ground=compositor.CreateSpriteVisual();
             ground.Size=dock.Size=field.Size;
             cover=compositor.CreateRadialGradientBrush();
-            shield=new CompositionColorGradientStop[12];
+            shield=new CompositionColorGradientStop[33];
             for(int i=0;i<shield.Length;i++){
                 var s=compositor.CreateColorGradientStop(i/(float)(shield.Length-1),Color.FromArgb(255,23,24,25));
                 shield[i]=s; cover.ColorStops.Add(s);
@@ -140,13 +163,14 @@ internal sealed class WelcomeLayer : IDisposable {
         };
         player.MediaEnded+=(s,e)=>{ended=true;};
         player.MediaFailed+=(s,e)=>{failure="decode "+e.Error+" "+e.ExtendedErrorCode;};
-        media=player.GetSurface(compositor);
-#if CLEAR
-        // The decoder may report 3840x2160 while GetSurface still supplies
-        // a small default texture. Keep the actual 4K raster through DWM.
-        player.SetSurfaceSize(new Windows.Foundation.Size(3840,2160));
-#endif
-        brush=compositor.CreateSurfaceBrush(media.CompositionSurface);
+        brush=compositor.CreateSurfaceBrush();
+        if(directInk){
+            presenter=new FramePresenter();
+            try{
+                presenter.Start(compositor,player);
+                brush.Surface=presenter.Surface;
+            }catch(Exception){SystemSurface();}
+        }else SystemSurface();
         brush.Stretch=CompositionStretch.UniformToFill;
         brush.BitmapInterpolationMode=CompositionBitmapInterpolationMode.Linear;
         if(gradient) {
@@ -202,16 +226,25 @@ internal sealed class WelcomeLayer : IDisposable {
     }
 #endif
     volatile bool seekDone;
-    internal bool CueReady {get{return seekDone;}}
+    internal bool CueReady {
+        get {
+            if(!seekDone)return false;
+            if(presenter==null)return true;
+            if(!presenter.Failed && presenter.Ready)return true;
+            if(!presenter.Failed && Stopwatch.GetTimestamp()-cuedAt<Stopwatch.Frequency/6)return false;
+            SystemSurface();
+            return true;
+        }
+    }
     internal void Cue(bool ink){
-        if(ink){seekDone=true;return;}
+        if(ink){cuedAt=Stopwatch.GetTimestamp();seekDone=true;return;}
         // The second opening is the original IDR at slot 108. The surface
         // stays transparent while Media Foundation seeks to that packet.
         seekDone=false;
         player.PlaybackSession.SeekCompleted+=(a,b)=>{seekDone=true;};
         player.PlaybackSession.Position=TimeSpan.FromTicks(18000000);
     }
-    internal void Play(){player.Play();}
+    internal void Play(){startedAt=Stopwatch.GetTimestamp();player.Play();}
     internal static double Curve(double q) {
         q=Math.Max(0,Math.Min(1,q));
         return q*q*q*(q*(q*6-15)+10);
@@ -261,6 +294,27 @@ internal sealed class WelcomeLayer : IDisposable {
         trackStart=Math.Max(.178,phase);
         aim=m;
     }
+    // When a page is still painting its mark, soften the edges of the
+    // moving footage behind the original icon. Keep the real page fully
+    // covered until the target is measured or the search has ended.
+    double preparation;
+    internal void PrepareExit(double elapsed){
+        if(stops==null||aim!=null||!HasVector||shield==null)return;
+        double q=.44*Unit(0,.535,elapsed);
+        if(q<=preparation+.0003)return;
+        preparation=q;
+        double r=.495*Math.Min(W,H);
+        iris.EllipseRadius=new Vector2((float)(r/W),(float)(r/H));
+        cover.EllipseCenter=new Vector2(.5f,.5f);
+        cover.EllipseRadius=new Vector2(.5f,.5f);
+        var dusk=Tint(0x1D233C,0x1D233C,0,1);
+        foreach(var s in shield)s.Color=dusk;
+        dock.Opacity=1;
+        for(int i=0;i<stops.Length;i++){
+            double outside=Unit(.30,1,i/(double)(stops.Length-1));
+            stops[i].Color=Color.FromArgb(Byte(255*(1-preparation*outside)),255,255,255);
+        }
+    }
     void Guided(double progress) {
         // Hide the movie's own borders before scaling it. The first marks
         // are fully exposed while the last stroke is being written.
@@ -269,7 +323,7 @@ internal sealed class WelcomeLayer : IDisposable {
         for(int i=0;i<stops.Length;i++){
             double r=i/(double)(stops.Length-1);
             double outside=Unit(.30,1,r);
-            double alpha=1-Unit(Mix(.191,0,outside),Mix(.648,.176,outside),progress);
+            double alpha=(1-preparation*outside)*(1-Unit(Mix(.191,0,outside),Mix(.648,.176,outside),progress));
             stops[i].Color=Color.FromArgb(Byte(255*alpha),255,255,255);
         }
         double p=Unit(trackStart,.828,progress);
@@ -288,17 +342,20 @@ internal sealed class WelcomeLayer : IDisposable {
                                  Tint(0x559DCE,aim.Ink,Unit(.55,1,settle),1);
         }
         pen.Pose(X,Y,Edge,narrow,tone);
-        // Opaque in the exact icon footprint until our path has landed.
-        // A feathered margin lets the real surrounding controls appear
-        // earlier. There is no duplicate native mark visible mid-flight.
+        // Reveal the surrounding UI early, but keep its heading out of the
+        // travelling glyph. In the last few frames only the native glyph's
+        // own footprint stays covered. No title strings are needed.
         cover.EllipseCenter=new Vector2((float)(aim.X/W),(float)(aim.Y/H));
-        cover.EllipseRadius=new Vector2((float)(1.35*aim.Size/W),(float)(1.35*aim.Size/H));
+        cover.EllipseRadius=new Vector2((float)(8*aim.Size/W),(float)(5*aim.Size/H));
         double reveal=Unit(.137,.854,progress);
-        double paper=Unit(.035,.763,progress);
+        double clear=1-Unit(.67,1.04,(Y+Edge*.53-aim.Y)/aim.Size);
+        double heading=Unit(.585,.846,progress)*clear;
+        double paper=Unit(.035,.686,progress);
         for(int i=0;i<shield.Length;i++){
             double r=i/(double)(shield.Length-1);
-            double local=Unit(.445,1,r);
-            shield[i].Color=Tint(0x1D233C,aim.Paper,paper,1-reveal*local);
+            double local=Unit(.115,.202,r);
+            double exposed=Mix(heading,reveal,Unit(.51,1,r));
+            shield[i].Color=Tint(0x1D233C,aim.Paper,paper,1-exposed*local);
         }
         dock.Opacity=(float)(1-Unit(.826,1,progress));
     }
@@ -306,15 +363,17 @@ internal sealed class WelcomeLayer : IDisposable {
         lastPhase=progress;
         if(aim!=null){Guided(progress);return;}
         if(stops==null) {frame.Opacity=(float)(1-Curve(progress));return;}
+        if(preparation>0)dock.Opacity=(float)(1-Curve(progress));
         for(int i=0;i<stops.Length;i++){
             double r=i/(double)(stops.Length-1);
             double delay=.148*(1-Curve(r*1.27-.06));
-            int a=(int)Math.Round(255*(1-Curve((progress-delay)/.852)));
+            int a=(int)Math.Round(255*(1-preparation*Unit(.30,1,r))*(1-Curve((progress-delay)/.852)));
             stops[i].Color=Color.FromArgb((byte)a,255,255,255);
         }
     }
     public void Dispose(){
         if(target!=null)try{target.Root=null;}catch{}
+        if(presenter!=null)presenter.Dispose();
 #if OWN_LAYER_TEST
         foreach(var letter in Compare)letter.Dispose();
 #endif

@@ -87,7 +87,9 @@ internal sealed class WindowFeed : IDisposable {
     long last;
     bool disposed;
 
+    readonly bool highRate;
     public WindowFeed(IntPtr hwnd, bool highRate=false) {
+        this.highRate=highRate;
         if(hwnd==IntPtr.Zero) throw new ArgumentException("Expected an existing window handle.");
         if(!GraphicsCaptureSession.IsSupported()) throw new NotSupportedException("Single window capture unavailable.");
         try {
@@ -106,6 +108,7 @@ internal sealed class WindowFeed : IDisposable {
             session.IsCursorCaptureEnabled=false;
             if(highRate)try{session.MinUpdateInterval=TimeSpan.FromMilliseconds(3);}catch{}
             session.StartCapture();
+            lastRequest=ClockTicks();
         } catch { Dispose(); throw; }
     }
     void Configure(SizeInt32 size) {
@@ -127,11 +130,17 @@ internal sealed class WindowFeed : IDisposable {
     // In this case ask the compositor for a fresh sample of the *same* window.
     // The previous delivery remains active until its successor has started.
     long lastRequest;
-    void RefreshIfIdle(){
-        if(disposed || last<=0)return;
-        long now=(long)(System.Diagnostics.Stopwatch.GetTimestamp()*
+    static long ClockTicks(){
+        return (long)(System.Diagnostics.Stopwatch.GetTimestamp()*
               (10000000.0/System.Diagnostics.Stopwatch.Frequency));
-        if(now-last<1710000 || now-lastRequest<1980000)return;
+    }
+    void RefreshIfIdle(){
+        if(disposed)return;
+        long now=ClockTicks();
+        // The first presentation may never arrive on an already idle surface.
+        // A replacement session must not invalidate a pending texture.
+        if(pending[0]!=0||pending[1]!=0||now-last<1710000 ||
+           now-lastRequest<(last<=0?3600000:1980000))return;
         lastRequest=now;
         Direct3D11CaptureFramePool p=null;
         GraphicsCaptureSession s=null;
@@ -139,6 +148,7 @@ internal sealed class WindowFeed : IDisposable {
             p=Direct3D11CaptureFramePool.CreateFreeThreaded(wrapped,Format,2,item.Size);
             s=p.CreateCaptureSession(item);
             s.IsCursorCaptureEnabled=false;
+            if(highRate)try{s.MinUpdateInterval=TimeSpan.FromMilliseconds(3);}catch{}
             s.StartCapture();
             var oldSession=session;
             var oldPool=pool;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Diagnostics;
 using System.Globalization;
@@ -39,7 +39,9 @@ internal sealed class Studio:Window {
     readonly ComboBox fonts;
     readonly TextBox input;
     readonly Slider scale,pos;
-    readonly CheckBox show,quick;
+    readonly CheckBox show,quick,watch,login;
+    int watchDraft,watchSaved;
+    bool loginBlocked;
     readonly TextBlock progress;
     string bad="";
     volatile bool disposed;
@@ -49,7 +51,7 @@ internal sealed class Studio:Window {
         var brush=new SolidColorBrush(Color.FromRgb((byte)(col>>16),(byte)(col>>8),(byte)col));brush.Freeze();return brush;
     }
     static string Message(Exception e){
-        if(e is ValidationError||e is UnsafeLocation)return e.Message;
+        if(e is ValidationError||e is UnsafeLocation||e is WatchProblem)return e.Message;
         if(e is UnauthorizedAccessException)return "目录不可写，解压到个人文件夹后再试。";
         if(e is IOException&&e.Message.StartsWith("设置已在"))return "设置已变更，请重新打开面板。";
         if(e is FileNotFoundException||e is DirectoryNotFoundException||e is InvalidDataException)return "资源不完整，请重新解压。";
@@ -77,6 +79,8 @@ internal sealed class Studio:Window {
         fonts=Find<ComboBox>("Typeface");input=Find<TextBox>("Caption");
         scale=Find<Slider>("Scale");pos=Find<Slider>("Position");
         show=Find<CheckBox>("Visible");quick=Find<CheckBox>("Quick");
+        watch=Find<CheckBox>("Watch");login=Find<CheckBox>("Login");
+        RefreshWatch();
         progress=Find<TextBlock>("Time");
         type.Demo=true;
         Find<Grid>("Film").Children.Add(film);Find<Grid>("PenSlot").Children.Add(type);
@@ -103,6 +107,11 @@ internal sealed class Studio:Window {
             ContentRendered+=delegate{if(!disposed&&!working)StartType();};
         }
         Deactivated+=delegate{if(Trial!=null)Trial.Cancel();};
+        Activated+=delegate{
+            if(!working&&wired&&watchDraft==watchSaved&&!disposed){
+                RefreshWatch();CheckState();
+            }
+        };
         if(launchFailure!=0)Say(ShareHost.Result(launchFailure),true);
         Closed+=delegate{
             if(Trial!=null)Trial.Cancel();
@@ -193,6 +202,8 @@ internal sealed class Studio:Window {
         rebuild.Tick+=delegate{rebuild.Stop();Edit(true);};
         fonts.SelectionChanged+=delegate{if(wired&&fonts.SelectedIndex>=0){EnsureFont(fonts.SelectedIndex);style.Font=S.Fonts[fonts.SelectedIndex];Edit(true);ShowScale();}};
         show.Click+=delegate{style.Visible=show.IsChecked==true;Decorate();Edit(true);};
+        login.Click+=delegate{ShowWatch(WatchControl.Choice(watchDraft,true,login.IsChecked==true));CheckState();};
+        watch.Click+=delegate{ShowWatch(WatchControl.Choice(watchDraft,false,watch.IsChecked==true));CheckState();};
         quick.Click+=delegate{style.Quick=quick.IsChecked==true;CheckState();};
         Btn("Replay").Click+=delegate{StartType();};
         Find<Grid>("PenSlot").MouseLeftButtonUp+=delegate{StartType();};
@@ -208,7 +219,7 @@ internal sealed class Studio:Window {
                 if(bank!=null)Toggle();
             };
         }
-        Btn("Defaults").Click+=delegate{ShowModel(new S());};
+        Btn("Defaults").Click+=delegate{ShowWatch(0);ShowModel(new S());};
         Btn("Save").Click+=delegate{Commit();};
         Btn("Launch").Click+=delegate{BeginLaunch(true);};
     }
@@ -264,8 +275,23 @@ internal sealed class Studio:Window {
         var status=Find<TextBlock>("Status");status.Text=msg;status.ToolTip=msg;
         status.Foreground=Ink(error?0xFFB99Fu:0xA3B3C9u);
     }
+    void ShowWatch(int flags){
+        watchDraft=flags;
+        watch.IsChecked=(flags&WatchControl.Watch)!=0;
+        login.IsChecked=(flags&WatchControl.Login)!=0;
+    }
+    void RefreshWatch(){
+        try{
+            watchSaved=WatchControl.State();
+            loginBlocked=(watchSaved&WatchControl.Login)!=0&&WatchControl.BlockedByWindows();
+            ShowWatch(watchSaved);
+        }catch{
+            watch.IsEnabled=login.IsEnabled=false;
+            bad="未能读取托盘或登录设置。";
+        }
+    }
     void CheckState(){
-        dirty=!saved.Same(style);
+        dirty=!saved.Same(style)||watchDraft!=watchSaved;
         bool ok=Valid();
         var count=Find<TextBlock>("Count");
         count.Text=StringInfo.ParseCombiningCharacters(style.Text).Length+" / 40";
@@ -279,7 +305,19 @@ internal sealed class Studio:Window {
             catch(ValidationError e){Say(e.Message,true);}
         }
         else if(bad.Length>0)Say(bad,true);
+        else if(watchDraft!=watchSaved){
+            if(watchDraft==3)Say("保存后立即监听，登录 Windows 时自动启用。");
+            else if(watchDraft==1)Say("保存后仅在本次登录期间监听。");
+            else Say("保存后停止监听，并移除本程序的开机自启。");
+        }
+        else if(loginBlocked)Say("开机自启已被 Windows 禁用，请在「启动应用」中允许 NightCity Lucy。",true);
         else if(!installed)Say("未检测到 Codex 桌面版，可预览和保存。");
+        else if(!dirty&&watchSaved==2)Say("已退出监听，下次登录会自动启动。");
+        else if(!dirty&&(watchSaved&1)!=0){
+            if(WatchControl.Paused)Say("监听已暂停，可从托盘恢复。");
+            else if(!WatchControl.Connected)Say("正在等待 Windows 启动记录。");
+            else Say(watchSaved==3?"正在监听 Codex · 已开启登录自启 · 双击托盘图标打开设置":"正在监听 Codex · 仅本次登录生效");
+        }
         else if(style.Quick)Say(dirty?"保存后生效，按住 Shift 打开设置。":"按住 Shift 打开 NightCity 可返回设置。");
         else if(dirty)Say("有未保存的更改");
         else Say("启动时自动保存当前设置");
@@ -407,9 +445,24 @@ internal sealed class Studio:Window {
         if(!canWrite||!Valid()||!Btn("Save").IsEnabled)return false;
         try{
             if(rebuild.IsEnabled){Edit(false);if(!Btn("Save").IsEnabled)return false;}
-            WelcomeStore.Save(style,saved);saved=style.Copy();
-            CheckState();
-            Say(style.Quick?"已保存。按住 Shift 打开 NightCity 可返回设置。":"已保存");
+            var prior=saved;
+            bool adjust=watchDraft!=watchSaved;
+            if(adjust && WatchControl.State()!=watchSaved){
+                RefreshWatch();CheckState();
+                throw new WatchProblem("托盘状态已变更，请重新确认开关。");
+            }
+            WelcomeStore.Save(style,prior);
+            try{
+                if(adjust)WatchControl.Set(watchDraft);
+            }catch{
+                try{WelcomeStore.Save(prior,style);}catch{
+                    saved=WelcomeStore.Read();RefreshWatch();CheckState();
+                    throw new WatchProblem("欢迎语已更新，监听设置未完成，请检查开关。");
+                }
+                throw;
+            }
+            saved=style.Copy();RefreshWatch();CheckState();
+            if(!loginBlocked&&watchSaved==0)Say(style.Quick?"已保存。按住 Shift 打开 NightCity 可返回设置。":"已保存");
             return true;
         }catch(Exception e){Say(Message(e),true);return false;}
     }
@@ -443,13 +496,15 @@ internal sealed class Studio:Window {
         root.IsEnabled=false;Btn("Launch").IsEnabled=false;
         Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
             if(disposed)return;
+            IDisposable manual=null;
             try{
+                manual=WatchControl.MarkManual();
                 var p=ShareHost.LaunchByClick();
                 if(p==null)throw new IOException();
                 Hide();
                 ThreadPool.QueueUserWorkItem(delegate(object unused){
                     int result=6;
-                    using(p){
+                    using(manual)using(p){
                         try{if(p.WaitForExit(70000))result=p.ExitCode;}catch{}
                     }
                     if(disposed)return;
@@ -461,6 +516,7 @@ internal sealed class Studio:Window {
                     }));
                 });
             }catch(Exception e){
+                if(manual!=null)manual.Dispose();
                 working=false;root.IsEnabled=true;CheckState();
                 Say(e is InvalidDataException?"启动资源已变更，请从原压缩包重新解压。":"无法打开 Codex，请确认桌面版已安装。",true);
             }
@@ -472,16 +528,17 @@ internal static class StartStudio {
     internal static bool ShouldLaunch(bool settings,bool shift,S current){
         return !settings && !shift && current!=null && current.Quick;
     }
-    // This code runs before any WPF initialization. We never register a
-    // startup task or use a global hotkey. Only the launcher reads Shift.
+    // The Startup link requests the tray explicitly. It bypasses Quick
+    // before any WPF initialization and never activates Codex at login.
     [STAThread]static int Main(string[] args){
         if(args.Length==1 && args[0]=="--check")return CheckPackage();
-        if(args.Length>1||args.Length==1&&args[0]!="--settings")return 2;
+        if(args.Length>1)return 2;
+        if(args.Length==1&&args[0]!="--settings")return WatchControl.Command(args[0]);
         int failure=0;
         try{
             bool manual=args.Length==1,shift=(GetKeyState(0x10)&0x8000)!=0;
             if(!manual&&!shift&&ShouldLaunch(false,false,WelcomeStore.Read())&&ShareHost.Installed(ShareHost.Family)){
-                using(var playback=ShareHost.LaunchByClick()){
+                using(WatchControl.MarkManual())using(var playback=ShareHost.LaunchByClick()){
                     if(playback!=null&&playback.WaitForExit(70000))failure=playback.ExitCode;
                     else failure=5;
                 }

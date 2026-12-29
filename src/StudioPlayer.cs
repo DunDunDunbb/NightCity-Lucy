@@ -1,4 +1,4 @@
-﻿// Local, user-initiated full resolution trial. Never activates Codex or
+// Local, user-initiated full resolution trial. Never activates Codex or
 // reads its window. The current editor draft is passed in memory on a fresh
 // STA so free-threaded Media Foundation cannot block the settings window.
 using System;
@@ -72,7 +72,7 @@ internal sealed class StudioPlayer:NativeWindow {
         if(!SetLayeredWindowAttributes(Handle,0,255,2))return 6;
         using(var film=new WelcomeLayer()){
             film.PreviewStyle=draft;
-            film.Init(Handle,w,h,ShareHost.Stream,true);
+            film.Init(Handle,w,h,ShareHost.Stream,true,draft.Scene=="ink");
             if(film.CaptionError!="none"||draft.Shown.Length>0&&film.CaptionRuns==0)return 17;
             if(!film.HasVector)return 6;
             double r=Math.Min(w/1633.0,h/871.0);

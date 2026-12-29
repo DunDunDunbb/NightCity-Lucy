@@ -192,8 +192,8 @@ internal sealed class MarkLocator {
         return new Match { X=cx,Y=cy,Size=fitSize,Confidence=best,Paper=paper,Ink=ink };
     }
 
-    internal static Match Find(byte[] bgra,int w,int h,int sidebar) {
-        try {return Locate(bgra,w,h,sidebar);}
+    internal static Match Find(byte[] bgra,int w,int h,int sidebar,double composerX=double.NaN) {
+        try {return Locate(bgra,w,h,sidebar,composerX);}
         finally {
             // Even the temporary binary foreground map and point indexes
             // are scrubbed before control returns to the caller.
@@ -201,11 +201,19 @@ internal sealed class MarkLocator {
             if(queue!=null)Array.Clear(queue,0,queue.Length);
         }
     }
-    static Match Locate(byte[] bgra,int w,int h,int sidebar) {
+    static Match Locate(byte[] bgra,int w,int h,int sidebar,double composerX) {
         if(bgra==null || w<300 || h<220 || w>32768 || h>16384 ||
            (long)w*h*4>bgra.Length)return null;
         if(sidebar<0 || sidebar>w*.6)sidebar=0;
         double center=(w+sidebar)*.5, slack=Math.Max(30,(w-sidebar)*(sidebar<=0?.114:.083));
+        // A collapsed navigation tree, an open right panel, or a narrow
+        // window can put the conversation well off the window centerline.
+        // Use the composer as a search hint; the contour, chevron and dash
+        // must still pass exactly the same pixel-level fit.
+        if(composerX>sidebar+74 && composerX<w-74 && composerX>w*.17 && composerX<w*.84){
+            center=composerX;
+            slack=Math.Max(66,Math.Min(230,(w-sidebar)*.11));
+        }
         int max=(int)Math.Min(255,Math.Min(h*.25,(w-sidebar)*.30));
         int left=Math.Max(sidebar+1,(int)(center-slack)-max/2-3);
         int right=Math.Min(w-1,(int)(center+slack)+max/2+3);
