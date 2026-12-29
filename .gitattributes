@@ -4,3 +4,6 @@
 *.woff2 binary
 defaults/* -text
 *.ps1 text eol=crlf
+# The desktop compiler embeds these files byte for byte in both executables.
+app.manifest -text whitespace=cr-at-eol
+assets/*.json -text
