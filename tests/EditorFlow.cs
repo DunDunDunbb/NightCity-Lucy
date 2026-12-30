@@ -72,7 +72,11 @@ internal static class EditorFlow {
         Open();
         Check(w.Icon!=null,"Brand");
         Check(w.Find<Border>("StarNotice").IsVisible&&w.BrowserTarget==null,"local star reminder");
+#if WALLPAPER
+        Check(w.Find<Button>("StarProject").ActualWidth>=64&&w.Find<TextBlock>("StarCaption").Text=="Star","compact Star label");
+#else
         Check(w.Find<Button>("StarProject").ActualWidth>150,"legible star call to action");
+#endif
         var title=w.Find<TextBlock>("StarCaption");
         var top=w.Find<Button>("StarProject");
         var end=title.TranslatePoint(new Point(title.ActualWidth,0),top);

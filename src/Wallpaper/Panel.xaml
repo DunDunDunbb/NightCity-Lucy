@@ -1,0 +1,213 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Name="WallPanel" Background="#101319" Width="1016" Height="601">
+ <Grid.Resources>
+  <Style x:Key="Dim" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="#9EADC0"/>
+   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Num" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="#B3DCFF"/>
+   <Setter Property="FontSize" Value="13.5"/>
+   <Setter Property="HorizontalAlignment" Value="Right"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+ </Grid.Resources>
+ <Grid.RowDefinitions><RowDefinition Height="527"/><RowDefinition Height="74"/></Grid.RowDefinitions>
+ <Grid.ColumnDefinitions><ColumnDefinition Width="632"/><ColumnDefinition Width="1"/><ColumnDefinition Width="383"/></Grid.ColumnDefinitions>
+ <Grid Margin="28,0">
+  <Grid.RowDefinitions><RowDefinition Height="57"/><RowDefinition Height="324"/><RowDefinition Height="66"/><RowDefinition/></Grid.RowDefinitions>
+  <Grid>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <TextBlock FontWeight="DemiBold" FontSize="16">背景预览</TextBlock>
+    <Button Name="ExploreDemo" Style="{DynamicResource B}" Margin="12,1,0,0" Width="113" Height="29" FontSize="12.5" Content="交互预览  ↗" ToolTip="在浏览器中打开内置 Lucy 本地示例。使用示例对话，不会启动 Codex，也不会加载个人壁纸。"/>
+   </StackPanel>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+    <Border Background="#191F29" CornerRadius="9" Padding="3">
+     <StackPanel Orientation="Horizontal">
+      <Button Name="DemoHome" Style="{DynamicResource B}" Width="67" Height="27" Content="新对话"/>
+      <Button Name="DemoChat" Style="{DynamicResource B}" Width="66" Height="27" Content="阅读中"/>
+     </StackPanel>
+    </Border>
+    <Button Name="DemoLight" Style="{DynamicResource B}" Width="59" Height="31" Margin="9,0,0,0" Content="浅色" ToolTip="切换预览外观，应用跟随 Codex 的主题"/>
+   </StackPanel>
+  </Grid>
+  <Grid Grid.Row="1" Name="ImageDrop" AllowDrop="True">
+   <Grid Name="Sample" Background="#0F131B" ClipToBounds="True">
+    <Grid.Clip><RectangleGeometry Rect="0,0,576,324" RadiusX="14" RadiusY="14"/></Grid.Clip>
+    <Grid Name="Paper">
+      <Image Name="Art" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <Rectangle Name="Veil" IsHitTestVisible="False">
+       <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#6E0F131B"/><GradientStop Offset=".22" Color="#000F131B"/>
+        <GradientStop Offset=".64" Color="#000F131B"/><GradientStop Offset="1" Color="#430F131B"/>
+       </LinearGradientBrush></Rectangle.Fill>
+      </Rectangle>
+      <Grid Name="Weather" IsHitTestVisible="False" ClipToBounds="True" Visibility="Collapsed">
+       <Rectangle Name="Glacier">
+        <Rectangle.Fill><RadialGradientBrush Center=".85,.28" GradientOrigin=".85,.28" RadiusX=".65" RadiusY=".59">
+         <GradientStop Offset="0" Color="#4D96E1FF"/><GradientStop Offset="1" Color="#0096E1FF"/>
+        </RadialGradientBrush></Rectangle.Fill>
+       </Rectangle>
+       <Grid Name="Flakes" Opacity=".94">
+        <Grid.OpacityMask><LinearGradientBrush StartPoint="0,.5" EndPoint="1,.5">
+         <GradientStop Offset=".12" Color="#FF000000"/><GradientStop Offset=".26" Color="#CC000000"/>
+         <GradientStop Offset=".46" Color="#33000000"/><GradientStop Offset=".64" Color="#22000000"/>
+         <GradientStop Offset=".80" Color="#BB000000"/><GradientStop Offset=".94" Color="#FF000000"/>
+        </LinearGradientBrush></Grid.OpacityMask>
+        <Rectangle Name="SnowFar"/><Rectangle Name="SnowNear"/>
+       </Grid>
+      </Grid>
+    </Grid>
+    <Grid TextElement.FontSize="10.5" Name="SampleInk">
+     <Grid.RowDefinitions><RowDefinition Height="19"/><RowDefinition/></Grid.RowDefinitions>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="106"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <Border Grid.ColumnSpan="2" Name="SampleBar" Background="#880F131B">
+      <StackPanel Orientation="Horizontal" Margin="12,0" VerticalAlignment="Center">
+       <Rectangle Stroke="{Binding Foreground,ElementName=SampleLogo}" RadiusX="1.3" RadiusY="1.3" Width="9" Height="8"/>
+       <TextBlock FontSize="9" Opacity=".7" Margin="23,0,0,0">文件　　 编辑　　 视图　　 帮助</TextBlock>
+      </StackPanel>
+     </Border>
+     <Grid Grid.Row="1" ClipToBounds="True">
+      <Rectangle Name="FrostSample" IsHitTestVisible="False">
+       <Rectangle.Fill><VisualBrush Visual="{Binding ElementName=Paper}" Viewbox="0,19,106,305" ViewboxUnits="Absolute" Stretch="Fill"/></Rectangle.Fill>
+       <Rectangle.Effect><BlurEffect Radius="5"/></Rectangle.Effect>
+      </Rectangle>
+      <Border Name="Rail" Background="#980F131B"/>
+      <StackPanel Margin="8,9,8,0">
+       <TextBlock Name="SampleLogo" FontSize="12.5" FontWeight="DemiBold" Margin="5,0,0,12">Codex</TextBlock>
+       <Border Name="DemoNew" Background="#17FFFFFF" Padding="6,5" CornerRadius="5"><TextBlock>＋  新聊天</TextBlock></Border>
+       <TextBlock Opacity=".65" Margin="7,9,0,0">•••   更多</TextBlock>
+       <TextBlock Margin="6,22,0,6" Opacity=".6">项目</TextBlock>
+       <Border Name="DemoProject" Padding="6,5" CornerRadius="5"><TextBlock>◇  DunGlow</TextBlock></Border>
+       <TextBlock Opacity=".75" Margin="17,5,0,0">应用背景</TextBlock>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Bottom" Orientation="Horizontal" Margin="12,0,0,11">
+       <Ellipse Width="13" Height="13" Fill="#7791B0"/>
+       <TextBlock Margin="6,0,0,0">本地预览</TextBlock>
+      </StackPanel>
+     </Grid>
+     <Grid Grid.Row="1" Grid.Column="1">
+      <StackPanel Name="HomeSample" Margin="0,84,0,0" HorizontalAlignment="Center">
+       <Viewbox Width="27" Height="27" Opacity=".49">
+        <Path Stroke="{Binding Foreground,ElementName=SampleLogo}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+          Data="M9 12 Q14 2 24 6 Q37 4 39 17 Q46 27 36 34 Q32 44 20 40 Q8 42 6 31 Q-2 19 9 12 Z M14 18 L18 24 L14 30 M24 30 H31"/>
+       </Viewbox>
+       <TextBlock FontWeight="DemiBold" FontSize="14.5" Margin="0,10,0,0">我们要构建什么？</TextBlock>
+      </StackPanel>
+      <StackPanel Name="ReadSample" Width="334" Margin="0,28,0,0" Visibility="Collapsed">
+       <Border HorizontalAlignment="Right" CornerRadius="11" Background="#227C96B7" Padding="10,6">
+        <TextBlock>把时间格式化成分钟和秒</TextBlock>
+       </Border>
+       <TextBlock FontSize="13" FontWeight="DemiBold" Margin="0,14,0,5">时间格式化</TextBlock>
+       <TextBlock>先计算整秒数，再补齐分钟和秒。95 秒显示为 01:35。</TextBlock>
+       <Border CornerRadius="7" Name="CodeSurface" Background="#E20D1119" Padding="12,9" Margin="0,10,0,0">
+        <StackPanel TextElement.FontFamily="Consolas" TextElement.FontSize="10.5">
+         <TextBlock><Run Foreground="#CBB4FF" Text="const "/><Run>total = Math.floor(ms / 1000)</Run></TextBlock>
+         <TextBlock Margin="0,4,0,0"><Run Foreground="#94CBFF" Text="const "/><Run>minutes = Math.floor(total / 60)</Run></TextBlock>
+         <TextBlock Margin="0,4,0,0"><Run Foreground="#94CBFF" Text="const "/><Run>seconds = total % 60</Run></TextBlock>
+        </StackPanel>
+       </Border>
+       <TextBlock Margin="0,10,0,0">输入框和代码块保留独立的底色。</TextBlock>
+      </StackPanel>
+      <Border Name="DemoComposer" CornerRadius="11" Background="#E3161D28" VerticalAlignment="Bottom" Width="336" Height="60" Margin="0,0,0,12" Padding="11,8">
+       <Grid>
+        <TextBlock Opacity=".65">随心输入</TextBlock>
+        <TextBlock VerticalAlignment="Bottom" Opacity=".85">＋　　 默认权限</TextBlock>
+        <TextBlock VerticalAlignment="Bottom" Margin="0,0,26,0" Opacity=".82" HorizontalAlignment="Right">Codex</TextBlock>
+        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="9" Width="17" Height="17" Background="#315E99"><TextBlock Foreground="White" HorizontalAlignment="Center" Text="↑"/></Border>
+       </Grid>
+      </Border>
+     </Grid>
+    </Grid>
+   </Grid>
+   <Border BorderBrush="#446381A0" BorderThickness="1" CornerRadius="14" IsHitTestVisible="False"/>
+  </Grid>
+  <Grid Grid.Row="2" Margin="0,2,0,0">
+   <StackPanel VerticalAlignment="Center" Width="235" HorizontalAlignment="Left">
+    <TextBlock Name="PhotoTitle" FontSize="14.5" FontWeight="DemiBold" TextTrimming="CharacterEllipsis">Lucy · 冰蓝</TextBlock>
+    <TextBlock Name="PhotoSize" Style="{StaticResource Dim}" Margin="0,4,0,0">1280 × 720</TextBlock>
+   </StackPanel>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+    <Button Name="UseLucy" Style="{DynamicResource B}" Width="85" Height="34" Content="内置 Lucy"/>
+    <Button Name="UseIntro" Style="{DynamicResource B}" Width="111" Height="34" Margin="4,0" Content="沿用开屏图" ToolTip="使用当前开屏图片，视频使用其封面"/>
+    <Button Name="SelectImage" Style="{DynamicResource B}" Background="#232E3F" Foreground="#BEE2FF" BorderBrush="#354860" Width="101" Height="34" Content="选择图片"/>
+   </StackPanel>
+  </Grid>
+  <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="#2A3240">
+   <StackPanel VerticalAlignment="Center">
+     <TextBlock Name="WallStatus" Foreground="#B4C9DD" FontSize="13.5" TextTrimming="CharacterEllipsis">图片只在本机处理，背景位于对话文字下方。</TextBlock>
+    <TextBlock Name="WallHint" Style="{StaticResource Dim}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis">可拖入本地 PNG、JPG 或 GIF。保存设置不会启动 Codex。</TextBlock>
+   </StackPanel>
+  </Border>
+ </Grid>
+ <Border Grid.Column="1" Background="#292F3B"/>
+ <Grid Grid.Column="2" Margin="26,0,26,0">
+  <Grid.RowDefinitions>
+    <RowDefinition Height="58"/><RowDefinition Height="74"/><RowDefinition Height="50"/><RowDefinition Height="65"/>
+    <RowDefinition Height="73"/><RowDefinition Height="72"/><RowDefinition Height="67"/><RowDefinition/>
+  </Grid.RowDefinitions>
+  <Grid>
+   <TextBlock Style="{DynamicResource Heading}">使用应用背景</TextBlock>
+   <CheckBox Name="WallEnabled" Style="{DynamicResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="使用应用背景"/>
+  </Grid>
+  <StackPanel Grid.Row="1" Margin="0,5,0,0">
+   <Grid><TextBlock>壁纸强度</TextBlock><TextBlock Name="HomeValue" Style="{StaticResource Num}"/></Grid>
+   <Slider Name="OpacitySlider" Style="{DynamicResource Strip}" Minimum="0" Maximum="75" TickFrequency="1" IsSnapToTickEnabled="True" Height="31" Margin="0,4,0,0" AutomationProperties.Name="壁纸强度"/>
+  </StackPanel>
+  <Border Grid.Row="2" BorderBrush="#29303D" BorderThickness="0,1,0,0">
+   <Grid Margin="0,3,0,0">
+    <TextBlock VerticalAlignment="Center">聊天时自动调暗</TextBlock>
+    <CheckBox Name="AutoReading" Style="{DynamicResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="聊天时自动调暗"/>
+   </Grid>
+  </Border>
+  <StackPanel Grid.Row="3" Name="ReadControl" Margin="0,3,0,0">
+   <Grid><TextBlock Style="{StaticResource Dim}">阅读时的壁纸强度</TextBlock><TextBlock Name="ReadingValue" Style="{StaticResource Num}"/></Grid>
+   <Slider Name="ReadingSlider" Style="{DynamicResource Strip}" Minimum="0" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True" Height="31" Margin="0,3,0,0" AutomationProperties.Name="阅读时的壁纸强度"/>
+  </StackPanel>
+  <StackPanel Grid.Row="4" Margin="0,5,0,0">
+   <Grid><TextBlock>侧栏与输入框磨砂</TextBlock><TextBlock Name="FrostValue" Style="{StaticResource Num}"/></Grid>
+   <Slider Name="FrostSlider" Style="{DynamicResource Strip}" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Height="31" Margin="0,4,0,0" AutomationProperties.Name="磨砂强度"/>
+  </StackPanel>
+  <Grid Grid.Row="5" Margin="0,3,0,0">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <StackPanel>
+    <Grid><TextBlock>横向焦点</TextBlock><TextBlock Name="FocusXValue" Style="{StaticResource Num}"/></Grid>
+    <Slider Name="XSlider" Style="{DynamicResource Strip}" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Height="31" Margin="0,4,0,0" AutomationProperties.Name="横向裁切焦点"/>
+   </StackPanel>
+   <StackPanel Grid.Column="2">
+    <Grid><TextBlock>纵向焦点</TextBlock><TextBlock Name="FocusYValue" Style="{StaticResource Num}"/></Grid>
+    <Slider Name="YSlider" Style="{DynamicResource Strip}" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Height="31" Margin="0,4,0,0" AutomationProperties.Name="纵向裁切焦点"/>
+   </StackPanel>
+  </Grid>
+  <Border Grid.Row="6" BorderThickness="0,1,0,0" BorderBrush="#29303D">
+   <Grid>
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock>动态壁纸</TextBlock>
+     <TextBlock Name="MotionHint" Style="{StaticResource Dim}" Margin="0,5,0,0">双层飘雪、冰蓝微光与缓慢运镜</TextBlock>
+    </StackPanel>
+    <CheckBox Name="WallMotion" Style="{DynamicResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="动态壁纸" ToolTip="关闭后使用静态原图。开启时跟随 Windows 动画效果设置。"/>
+   </Grid>
+  </Border>
+  <Grid Grid.Row="7">
+   <TextBlock Style="{StaticResource Dim}">焦点在窗口裁切时生效</TextBlock>
+   <Button Name="ResetWall" Style="{DynamicResource B}" Width="93" Height="32" HorizontalAlignment="Right" Foreground="#ABDAFF" Content="恢复默认"/>
+  </Grid>
+ </Grid>
+ <Border Grid.Row="1" Grid.ColumnSpan="3" BorderBrush="#292F3B" BorderThickness="0,1,0,0" Background="#13171F">
+  <Grid Margin="27,0">
+   <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+    <CheckBox Name="WithIntro" Style="{DynamicResource Switch}" IsChecked="True" AutomationProperties.Name="本次同时播放启动动画">
+     <TextBlock Margin="10,0,0,0">本次同时播放启动动画</TextBlock>
+    </CheckBox>
+    <TextBlock Name="WallFootnote" Style="{StaticResource Dim}" Margin="1,4,0,0">带背景启动需要单独确认本机调试权限。</TextBlock>
+   </StackPanel>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+     <Button Name="RestoreWall" Style="{DynamicResource B}" Height="41" Width="108" Foreground="#BDD0E6" Content="移除当前背景" Margin="0,0,12,0" IsEnabled="False"/>
+     <Button Name="SaveWall" Style="{DynamicResource B}" Background="#222A37" BorderBrush="#364353" Height="41" Width="106" Content="保存设置" Margin="0,0,12,0"/>
+     <Button Name="StartWall" Style="{DynamicResource B}" Foreground="#112237" Background="#ADDAFF" FontWeight="DemiBold" Height="41" Width="151" Content="带背景启动"/>
+   </StackPanel>
+  </Grid>
+ </Border>
+</Grid>

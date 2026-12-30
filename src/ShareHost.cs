@@ -9,9 +9,15 @@ using System.Reflection;
 [assembly:AssemblyProduct("DunGlow by DunDunDun")]
 [assembly:AssemblyCompany("DunDunDun")]
 [assembly:AssemblyCopyright("© 2026 DunDunDun")]
+#if WALLPAPER
+[assembly:AssemblyDescription("DunGlow · Codex 启动动画与应用背景")]
+[assembly:AssemblyVersion("1.4.2.0")]
+[assembly:AssemblyFileVersion("1.4.2.0")]
+#else
 [assembly:AssemblyDescription("DunGlow · Codex 开屏个性化")]
 [assembly:AssemblyVersion("1.3.0.0")]
 [assembly:AssemblyFileVersion("1.3.0.0")]
+#endif
 
 namespace NightCity.WelcomeDesk {
 internal static class ShareHost {
@@ -94,6 +100,53 @@ internal static class ShareHost {
             default:return "此电脑未能播放开屏。可直接观看旁边的 4K 样片。";
         }
     }
+#if WALLPAPER
+    internal static bool LegacyEditor(string path){
+        var previous=Path.GetFullPath(Path.Combine(Base,@"..\DunGlow-1.4-Preview\DunGlow.exe"));
+        if(!String.Equals(path,previous,StringComparison.OrdinalIgnoreCase))return false;
+        SceneLibrary.DirectoryCheck(Path.GetDirectoryName(path));
+        return Authentic(path,"96349A2900202DEFE8A66F840009308611900375ECC10C6CFFAFFC66B1ECE47D");
+    }
+    internal static string PreviewPage(){
+        string page=Path.Combine(Base,@"预览\应用背景.html");
+        SceneLibrary.DirectoryCheck(Path.GetDirectoryName(page));
+        if(!Authentic(page,WallStamp.Demo))throw new InvalidDataException("未找到此版本的本地交互预览。");
+        return page;
+    }
+    internal static string WallpaperProgram(){
+        return DunGlow.Wallpaper.WallProgram.Registered();
+    }
+    // Separate, consent-gated path. The normal startup/watcher never calls it.
+    internal static int ActivateWallpaper(int port,string profile,out string target){
+#if TEST_HOST
+        throw new InvalidOperationException("Live activation is forbidden in tests.");
+#else
+        if(port<1024||port>65535||!Installed(Family)||String.IsNullOrEmpty(profile)||
+           profile!=DunGlow.Wallpaper.WallSession.Profile||profile.IndexOf('"')>=0)throw new InvalidOperationException();
+        string args=DunGlow.Wallpaper.WallOrigin.Arguments(port,profile);
+        target=WallpaperProgram();
+        if(target==null)throw new InvalidDataException("未确认 Microsoft Store 主程序。");
+        try{
+            using(var process=Process.Start(new ProcessStartInfo(target,args){
+                    UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(target)})){
+                if(process==null)throw new IOException();
+                return process.Id;
+            }
+        }catch(System.ComponentModel.Win32Exception e){
+            // The Store may allow launching only via the package manager.
+            if(e.NativeErrorCode!=5||DunGlow.Wallpaper.WallOrigin.Running())throw;
+        }
+        object client=Manager();
+        try{
+            uint pid;
+            int hr=((LaunchManager)client).ActivateApplication(App,args,2,out pid);
+            if(hr<0)Marshal.ThrowExceptionForHR(hr);
+            if(pid==0||pid>int.MaxValue)throw new IOException();
+            return (int)pid;
+        }finally {Marshal.FinalReleaseComObject(client);}
+#endif
+    }
+#endif
     internal static Process LaunchByClick(){
 #if TEST_HOST
         throw new InvalidOperationException("No external activation in tests.");

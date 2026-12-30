@@ -47,8 +47,14 @@ internal sealed partial class WelcomePlayer : NativeWindow {
         get{return !captureButton.IsEmpty?captureButton:state.button;}
     }
     Rect captureButton=Rect.Empty;
+#if WALL_PLAYER
+    static DunGlow.Wallpaper.WallIntro wallIntro;
+#endif
 
     [STAThread] public static int Main(string[] args) {
+#if WALL_PLAYER
+        if(!DunGlow.Wallpaper.WallIntro.Receive(args,out wallIntro))return 13;
+#endif
         if(args.Length==1 && args[0]=="--check-record")return InspectEvents();
         foreach(var arg in args){
             if(!arg.StartsWith("--from-record",StringComparison.Ordinal))continue;
@@ -141,7 +147,16 @@ internal sealed partial class WelcomePlayer : NativeWindow {
                 !exe.EndsWith(@"\app\Codex.exe",StringComparison.OrdinalIgnoreCase)) return false;
             var family=new StringBuilder(180);
             n=(uint)family.Capacity;
-            return GetPackageFamilyName(p,ref n,family)==0 &&
+            int identity=GetPackageFamilyName(p,ref n,family);
+#if WALL_PLAYER
+            // A Store full-trust executable launched by its manifest path may
+            // lack package identity. Accept only the exact prevalidated sibling.
+            if(wallIntro!=null){
+                if(!wallIntro.Accept(id,exe))return false;
+                if(identity==15700)return true;
+            }
+#endif
+            return identity==0 &&
                 String.Equals(family.ToString(),Family,StringComparison.OrdinalIgnoreCase);
         }
     }
@@ -601,7 +616,12 @@ internal sealed partial class WelcomePlayer : NativeWindow {
                 startEvent=CodexLaunch.Current(watchedRecord);
                 if(startEvent==null){Abort("no-fresh-main-launch",12);return code;}
             }
-            while(!FindTarget() && Now<(recordStart?16:selected!=0?1:25))Thread.Sleep(recordStart?28:70);
+            while(!FindTarget() && Now<(recordStart?16:selected!=0?1:25)){
+#if WALL_PLAYER
+                if(wallIntro!=null&&!wallIntro.Current())break;
+#endif
+                Thread.Sleep(recordStart?28:70);
+            }
             if(target==IntPtr.Zero || !Verified()){Abort("no-codex-target",2);}
             else if(recordStart&&(!startEvent.Owns(pid)||!startEvent.VerifyProcess()))Abort("target-instance-changed",13);
             else if(recordStart&&watchedRecord==0&&!startEvent.Consume(Path.Combine(root,"checks")))Abort("already-seen",14);

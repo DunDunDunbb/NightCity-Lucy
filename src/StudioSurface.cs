@@ -22,7 +22,7 @@ internal sealed class FrameBank:IDisposable {
     internal bool Failed{get{return failed;}}
     internal FrameBank(){
         if(!ShareHost.CanShow())throw new InvalidDataException("缺少预览文件，请重新解压。");
-        source=new FileStream(ShareHost.Sheet,FileMode.Open,FileAccess.Read,FileShare.Read,32768,FileOptions.RandomAccess);
+        source=new FileStream(ShareHost.Sheet,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete,32768,FileOptions.RandomAccess);
         try{
         using(var r=new BinaryReader(source,Encoding.ASCII,true)){
             if(Encoding.ASCII.GetString(r.ReadBytes(8))!="NCLUCY11"||r.ReadInt32()!=1152||r.ReadInt32()!=648||r.ReadInt32()!=60||r.ReadInt32()!=Total)

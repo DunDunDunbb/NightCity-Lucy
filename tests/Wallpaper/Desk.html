@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN" class="electron-dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DunGlow · 本地测试界面</title>
+<!-- Native selector names follow windows/assets/selectors.json at
+     Fei-Away/Codex-Dream-Skin@5fd4c3593080e4a8ae76350e0e297744ae5868b6.
+     Standalone markup with synthetic text. No client access or network requests. -->
+<style>
+:root {
+  color-scheme:dark;
+  --surface:#171819; --rail:#1a1d20; --panel:#252728; --field:#343536;
+  --ink:#f3f4f5; --slate:#c2c5c8; --muted:#989da3; --dim:#83878c; --logo:#5d5d5e;
+  --line:#303336; --hover:#272a2d; --on:#2c2f32; --accent:#9cc8fe;
+  --code:#101215; --keyword:#bca5fa; --value:#8fcfff; --number:#ffca86;
+  --nav:253px; --title-h:28px; --thread-content-max-width:736px;
+  font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;
+}
+html.electron-light {
+  color-scheme:light;
+  --surface:#fff; --rail:#f6f7f8; --panel:#e9ebee; --field:#f1f3f5;
+  --ink:#17191d; --slate:#383d43; --muted:#626a72; --dim:#727880; --logo:#9e9e9e;
+  --line:#dfe2e5; --hover:#eceef1; --on:#e4e8ed; --accent:#1462ae;
+  --code:#f4f6f8; --keyword:#6d43ba; --value:#00648f; --number:#994b14;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--surface);color:var(--ink)}
+html,body,#root {height:100%;overflow:hidden}
+button,input {font:inherit;color:inherit}
+button {display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.25;
+  appearance:none;padding:0 9px;min-height:29px;border:0;border-radius:8px;
+  background:transparent;cursor:pointer;white-space:nowrap}
+button:hover {background-color:var(--hover);color:var(--ink)}
+button:focus-visible,input:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+button:active {background-color:var(--line)}
+button[aria-current=page] {background:var(--on);color:var(--ink)}
+svg {width:17px;height:17px;display:block;flex:none;fill:none;stroke:currentColor;
+  stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}
+[hidden] {display:none!important}
+#root {display:flex;flex-direction:column}
+.app-header-tint,.local-bar {display:flex;align-items:center;min-height:var(--title-h);
+  gap:3px;background:var(--rail);color:var(--muted);border-bottom:1px solid var(--line);
+  padding:0 7px 0 2px;font-size:13px;user-select:none}
+.app-header-tint button,.local-bar button {min-height:23px;font-size:13px;padding:0 8px;border-radius:6px}
+.app-header-tint svg,.local-bar svg {width:15px;height:15px}
+.brand {display:flex;align-items:center;color:var(--slate);font-weight:600;padding:0 16px 0 6px}
+.test-label {margin-left:auto;font-size:12px;white-space:nowrap;color:var(--muted);
+  display:inline-flex;align-items:center;gap:8px;padding:0 10px}
+.test-label::before {content:"";width:6px;height:6px;background:var(--accent);border-radius:50%}
+[data-app-shell-workspace] {flex:auto;display:flex;min-height:0;min-width:0}
+.app-shell-left-panel {display:flex;flex:none;flex-direction:column;width:var(--nav);min-width:0;
+  border-right:1px solid var(--line);background:var(--rail);color:var(--slate);
+  padding:0 9px 10px;overflow:auto;scrollbar-width:thin}
+.side-head {height:50px;padding:0 2px;display:flex;align-items:center;justify-content:space-between;flex:none}
+.side-head b {display:inline-flex;align-items:center;gap:4px;font-size:19px;letter-spacing:-.45px;color:var(--ink)}
+.side-head b svg {width:12px;color:var(--muted)}
+.side-head span {display:inline-flex;gap:21px;color:var(--muted);padding-right:12px}
+.app-shell-left-panel button {flex:none;justify-content:flex-start;width:100%;gap:9px;padding:0 9px;height:32px}
+.side-sub {margin:24px 10px 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.project {height:32px;padding:0 9px;display:flex;align-items:center;gap:9px;flex:none;font-weight:600}
+.project svg {color:var(--accent)}
+.app-shell-left-panel .child {padding-left:35px}
+.account {margin-top:auto;padding-top:28px}
+.badge {display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:11px;
+  color:var(--accent);background:var(--on);border:1px solid var(--line);font-weight:700}
+.account button svg {margin-left:auto}
+.main-surface {position:relative;display:flex;flex:auto;flex-direction:column;min-width:0;
+  min-height:0;background:var(--surface)}
+/* Both layers cover the workspace in the unthemed shell. The fade wrapper owns real content. */
+[data-app-shell-surface-backing] {position:absolute;inset:0;pointer-events:none;background:var(--surface)}
+[data-app-shell-surface-backing]::before {content:"";position:absolute;inset:0;background:var(--surface)}
+.app-shell-main-content-frame,[data-app-shell-main-content-top-fade] {display:flex;position:relative;flex-direction:column;flex:1;
+  min-width:0;min-height:0}
+[data-rail-home-surface="home"] .app-shell-main-content-frame {padding-left:12px}
+[data-rail-home-surface="home"][data-sidebar="false"] .app-shell-main-content-frame {padding-left:0}
+[role=main] {display:grid;place-items:center;flex:1;min-height:0}
+.welcome {text-align:center;display:flex;flex-direction:column;gap:20px;align-items:center;
+  transform:translateY(8px);padding:0 12px}
+[data-testid=home-icon] {width:48px;height:48px;color:var(--logo);stroke-width:2.88}
+.welcome h1 {font-weight:600;letter-spacing:-.6px;margin:0;font-size:27px;line-height:40px}
+.thread-bar {height:50px;display:flex;align-items:center;padding:0 23px;gap:8px;
+  font-size:14px;flex:none;font-weight:600}
+.thread-bar .path {color:var(--muted);font-weight:400}
+.thread-bar svg {width:13px;color:var(--muted)}
+.thread-scroll-container {overflow-y:auto;scrollbar-width:thin;min-height:0;flex:1;
+  overscroll-behavior:contain;scrollbar-gutter:stable both-edges;outline-offset:-2px}
+.thread-scroll-container:focus-visible {outline:1px solid var(--accent)}
+.transcript {margin:22px auto 40px;max-width:min(var(--thread-content-max-width),calc(100% - 32px))}
+.entry {width:fit-content;max-width:100%;margin:0 0 32px auto;background:var(--on);
+  border-radius:20px;padding:11px 18px;font-size:15px}
+article {font-size:16px;line-height:1.85;overflow-wrap:anywhere}
+article h1 {font-size:22px;font-weight:600;margin:0 0 13px;line-height:1.5}
+article h2 {font-size:18px;margin:30px 0 9px;font-weight:600}
+article p {margin:10px 0 14px}
+pre,code {font:14px/1.75 Consolas,"Courier New",monospace}
+p code {padding:2px 5px;border-radius:5px;background:var(--on)}
+.code-panel {border:1px solid var(--line);background:var(--code);border-radius:13px;
+  overflow:hidden;margin:18px 0 20px}
+.code-panel div {display:flex;align-items:center;justify-content:space-between;
+  padding:0 13px 0 18px;border-bottom:1px solid var(--line);color:var(--muted);
+  font-size:13px;line-height:38px}
+.code-panel pre {margin:0;padding:16px 18px 19px;overflow:auto;scrollbar-width:thin}
+code b {color:var(--keyword);font-weight:500}
+code i {color:var(--value);font-style:normal}
+code em {color:var(--number);font-style:normal}
+table {width:100%;border-collapse:collapse;font-size:15px}
+td,th {text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th {color:var(--muted);font-weight:500}
+.note {color:var(--muted);font-size:13px}
+[data-codex-composer-root] {width:min(var(--thread-content-max-width),calc(100% - 32px));flex:none;
+  position:relative;margin:0 auto 8px}
+._ComposerHomeUtilityBar_fixture {background:var(--panel);color:var(--slate);margin:0 13px -16px;
+  padding:0 11px 16px;height:56px;display:flex;align-items:center;gap:20px;border-radius:17px 17px 0 0;
+  font-size:13px}
+._ComposerHomeUtilityBar_fixture span,.footer-label {display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+._ComposerHomeUtilityBar_fixture span+span {color:var(--muted)}
+.composer-surface-chrome {background:var(--field);border-radius:20px;
+  padding:11px 9px 8px 13px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 4%,transparent)}
+.composer-surface-chrome:focus-within {box-shadow:inset 0 0 0 1px var(--accent)}
+.ProseMirror {min-height:52px;max-height:calc(20vh + 5px);padding:2px 6px 3px 0;outline:none;
+  font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;cursor:text}
+.ProseMirror:empty::before {content:attr(data-placeholder);color:var(--muted);pointer-events:none}
+[data-composer-footer-responsive] {display:flex;gap:15px;align-items:center;height:28px;
+  font-size:13px;color:var(--slate)}
+.footer-label:first-child svg {width:19px;height:19px}
+.footer-label:nth-child(2) svg {color:#ea9b55}
+.mode {margin-left:auto;color:var(--ink);font-weight:600}
+#send {background:#2866c5;color:white;border-radius:50%;width:28px;min-height:28px;padding:0}
+#send:disabled {opacity:.65;cursor:default}
+#status {font-size:12px;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#settingsPanel {flex:1;overflow:auto;background:var(--surface);padding:58px 24px}
+.prefs {max-width:720px;margin:auto}
+.prefs h1 {font-size:27px;margin:0 0 30px}
+.pref {border-bottom:1px solid var(--line);padding:20px 0;display:flex;justify-content:space-between;
+  align-items:center;flex-wrap:wrap;gap:12px}
+.pref label {cursor:pointer;padding:5px 7px}
+.pref input {accent-color:var(--accent)}
+#back {margin-top:32px;background:var(--on);height:36px}
+@media (max-width:1060px) {
+  :root {--nav:218px}
+  [data-rail-home-surface="home"] .app-shell-main-content-frame {padding-left:0}
+}
+@media (max-width:760px) {
+  :root {--nav:186px;--title-h:38px}
+  .app-header-tint button,.local-bar button {font-size:12px;padding:0 7px;min-height:29px}
+  .brand,.path,.thread-bar svg,.side-head span .filter,.footer-label:nth-child(2) {display:none}
+  .mode {font-size:12px}
+  .thread-bar {height:39px;padding:0 14px}
+  [data-codex-composer-root] {width:calc(100% - 18px)}
+  .welcome h1 {font-size:23px}
+  .test-label {font-size:11px;padding:0 3px}
+  .welcome {gap:12px}
+  ._ComposerHomeUtilityBar_fixture {gap:12px}
+}
+@media (max-width:590px) {
+  .app-shell-left-panel {position:absolute;inset:var(--title-h) auto 0 0;z-index:5;
+    box-shadow:0 10px 24px #0002}
+  .test-label::before,.theme-label {display:none}
+  .app-header-tint,.local-bar {gap:0;padding-right:3px}
+  .transcript {margin-top:10px}
+  .code-panel pre {padding:12px;font-size:13px}
+  .composer-surface-chrome {padding-left:10px}
+}
+@media(max-width:355px) {
+  .app-header-tint button,.local-bar button {padding:0 4px}
+}
+@media(max-height:490px) {
+  :root {--title-h:28px}
+  .welcome {gap:7px;transform:none}
+  .welcome h1 {font-size:20px;line-height:28px}
+  [data-testid=home-icon] {width:34px;height:34px}
+  .ProseMirror {min-height:32px}
+  ._ComposerHomeUtilityBar_fixture {height:47px}
+  .thread-bar {height:35px}
+}
+</style>
+</head>
+<body>
+<div id="root" data-app-shell-frame="true" data-app-shell-application-menu-bar="true"></div>
+<script>
+'use strict';
+const root = document.getElementById("root");
+const el = id => document.getElementById(id);
+const icons = {
+  panel:'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm5 0v16',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  moon:'M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Z',
+  down:'m6 9 6 6 6-6',next:'m9 5 7 7-7 7',
+  search:'M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-1 5 5 5',
+  new:'M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M15 5l4 4m-3-5 1-1a2 2 0 0 1 3 3l-9 9-4 1 1-4Z',
+  folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
+  more:'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 17h6m-3-3v6',
+  pc:'M4 5h16v12H4ZM2 19h20',
+  shield:'M12 3 4 6v5q0 7 8 10 8-3 8-10V6ZM9 11l2 2 4-4',
+  bolt:'M14 2 5 14h6l-1 8 9-12h-6Z',
+  up:'M12 19V5M5 12l7-7 7 7',plus:'M12 5v14M5 12h14',
+  mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 1 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1M12 19v2',
+  controls:'M3 7h8m4 0h6M3 17h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM10 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z'
+};
+function icon(key) {
+  return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>';
+}
+function mark() {
+  // The existing project's native-shell.json, sampled each two degrees over one half lobe.
+  const r = [22.682,22.677,22.651,22.584,22.47,22.322,22.154,21.969,21.75,21.477,21.152,20.792,20.415,20.044,19.751,19.636];
+  const points = Array.from({length:180}, (_,i)=>{
+    const a=(15+i*2)*Math.PI/180, len=r[15-Math.abs(i%30-15)];
+    return (24+len*Math.cos(a)).toFixed(2)+','+(24+len*Math.sin(a)).toFixed(2);
+  });
+  return '<svg id="homeIcon" data-testid="home-icon" role="img" aria-label="Codex" viewBox="0 0 48 48"><polygon points="'+points.join(' ')+'"/><path d="m13.2 17.7 3.64 6.59-3.64 6.6m12.39-.06h9.02" stroke-width="3.12"/></svg>';
+}
+const header = settings => `
+  <header ${settings?'class="local-bar"':'class="app-header-tint" data-app-shell-titlebar="true" data-app-shell-header-edge-scroll="true"'}>
+    ${settings?'':'<button id="toggleSidebar" aria-label="切换侧栏" aria-controls="sidebar" title="切换侧栏">'+icon('panel')+'</button>'}
+    <span class="brand">Codex</span>
+    <button id="home" data-go="home">新聊天</button>
+    <button id="chat" data-go="chat">代码示例</button>
+    <button id="settings" data-go="settings">设置</button>
+    <span class="test-label">本地测试界面</span>
+    <button id="theme" aria-label="切换明暗主题"></button>
+  </header>`;
+const navigation = `
+  <aside id="sidebar" class="app-shell-left-panel" data-app-navigation-rail>
+    <div class="side-head"><b>Codex ${icon('down')}</b><span>${icon('controls')}${icon('search')}</span></div>
+    <button id="sideHome" data-go="home">${icon('new')} 新聊天</button>
+    <button id="sideSettings" data-go="settings">${icon('more')} 更多</button>
+    <div class="side-sub">项目</div>
+    <div class="project">${icon('folder')} 示例项目</div>
+    <button id="sideChat" class="child" data-go="chat">时间格式化</button>
+    <div class="account">
+      <button id="accountSettings" data-go="settings"><span class="badge">D</span>本地演示 ${icon('controls')}</button>
+    </div>
+  </aside>`;
+const welcome = `
+  <div role="main" id="welcome">
+    <div class="welcome">${mark()}<h1>我们要构建什么？</h1></div>
+  </div>`;
+const thread = `
+  <div class="thread-bar"><span class="path">示例项目</span>${icon('next')}时间格式化</div>
+  <div class="thread-scroll-container" tabindex="0" id="scroll" aria-label="代码示例阅读区">
+    <div class="transcript">
+      <div id="question" class="entry" data-message-author-role="user" data-local-conversation-user-anchor>示例任务 · 将毫秒显示成分钟和秒</div>
+      <div id="answer" data-message-author-role="assistant" data-local-conversation-final-assistant>
+        <article class="_markdown_fixture" id="markdown" data-markdown-text-style="assistant-message">
+          <h1>时间格式化</h1>
+          <p>播放器的进度以毫秒计。把总时长换算成整秒，再分别计算分钟和剩余秒数。比如，<code>95000</code> 毫秒应显示为 <strong>01:35</strong>。</p>
+          <section class="code-panel">
+            <div>JavaScript <span>duration.js</span></div>
+            <pre id="sampleCode"><code><b>function</b> <i>duration</i>(ms) {
+  <b>if</b> (!Number.isFinite(ms)) <b>return</b> <em>'--:--'</em>;
+  <b>const</b> total = Math.floor(Math.max(<em>0</em>, ms) / <em>1000</em>);
+  <b>const</b> pad = n =&gt; String(n).padStart(<em>2</em>, <em>'0'</em>);
+  <b>return</b> pad(Math.floor(total / <em>60</em>)) + <em>':'</em> + pad(total % <em>60</em>);
+}</code></pre>
+          </section>
+          <h2>边界值</h2>
+          <p>不足一秒的部分向下取整。分钟使用总数，所以一小时仍然显示为 <code>60:00</code>。</p>
+          <table><thead><tr><th>输入毫秒数</th><th>预期显示</th></tr></thead>
+          <tbody><tr><td>0</td><td>00:00</td></tr><tr><td>999</td><td>00:00</td></tr>
+          <tr><td>1000</td><td>00:01</td></tr><tr><td>59999</td><td>00:59</td></tr>
+          <tr><td>60000</td><td>01:00</td></tr><tr><td>95000</td><td>01:35</td></tr>
+          <tr><td>3600000</td><td>60:00</td></tr></tbody></table>
+          <h2>自动校验</h2>
+          <p>用下列断言验证进位、非数值输入和负数。所有示例只作为页面正文显示。</p>
+          <section class="code-panel">
+            <div>JavaScript <span>duration.test.js</span></div>
+            <pre><code><b>const</b> cases = [
+  [<em>-1</em>, <em>'00:00'</em>], [<em>59999</em>, <em>'00:59'</em>], [<em>60000</em>, <em>'01:00'</em>],
+  [<em>95000</em>, <em>'01:35'</em>], [<em>NaN</em>, <em>'--:--'</em>]
+];
+<b>for</b> (<b>const</b> [ms, expected] <b>of</b> cases) {
+  console.assert(<i>duration</i>(ms) === expected);
+}</code></pre>
+          </section>
+          <h2>显示细节</h2>
+          <p>进度显示推荐使用等宽数字。拖动窗口时，数字宽度保持稳定，文字和进度条也更容易对齐。</p>
+          <p class="note" id="threadEnd">本地测试界面 · 示例内容到此结束</p>
+        </article>
+      </div>
+    </div>
+  </div>`;
+const composer = home => `
+  <div data-codex-composer-root="true" data-composer-placement="${home?'home':'thread'}" id="composer">
+    ${home?`<div class="_ComposerHomeUtilityBar_fixture" data-composer-home-utility-bar-position="above">
+      <span>${icon('pc')}此计算机</span><span class="group/project-selector">${icon('folder')}选择项目</span>
+    </div>`:''}
+    <div class="composer-surface-chrome _ComposerLayoutRoot_fixture" data-composer-surface-variant="default"
+         data-composer-radius-variant="large" data-composer-utility-bar-variant="${home?'home':'thread'}" id="composerChrome">
+      <div id="editor" class="ProseMirror" role="textbox" aria-label="输入测试文字" aria-multiline="true"
+           data-placeholder="随心输入" contenteditable="true" spellcheck="false"></div>
+      <div class="_ComposerLayoutFooter_fixture" data-composer-footer-responsive="true">
+        <span class="footer-label">${icon('plus')}</span>
+        <span class="footer-label">${icon('shield')}默认权限</span>
+        <span role="status" id="status"></span>
+        <span class="footer-label mode">${icon('bolt')} Codex · 自动</span>
+        <span class="footer-label">${icon('mic')}</span>
+        <button type="button" id="send" title="本地提交测试，不会发送" aria-label="本地提交测试" disabled>${icon('up')}</button>
+      </div>
+    </div>
+  </div>`;
+const settings = `
+  <section id="settingsPanel" data-settings-panel-slug="general-settings">
+    <div class="prefs"><h1>常规设置</h1>
+      <section class="pref">
+        <div><strong>外观</strong><div class="note">仅影响当前测试页面</div></div>
+        <div><label><input type="radio" name="appearance-theme" id="dark" value="dark"> 深色</label>
+          <label><input type="radio" name="appearance-theme" id="light" value="light"> 浅色</label></div>
+      </section>
+      <section class="pref"><strong>界面预览</strong><span data-testid="theme-preview">Aa　中文与 English</span></section>
+      <button id="back">返回</button>
+    </div>
+  </section>`;
+let current='home',previous='home',isLight=false,showRail=true,draft='';
+function theme(value) {
+  isLight=Boolean(value);
+  document.documentElement.classList.toggle('electron-light',isLight);
+  document.documentElement.classList.toggle('electron-dark',!isLight);
+  el('theme').innerHTML=icon(isLight?'moon':'sun')+'<span class="theme-label">'+(isLight?'深色':'浅色')+'</span>';
+  el('theme').setAttribute('aria-pressed',String(isLight));
+  if(el('dark'))el(isLight?'light':'dark').checked=true;
+}
+function sidebar(value) {
+  showRail=Boolean(value);
+  root.dataset.sidebar=String(showRail);
+  if(!el('sidebar'))return;
+  el('sidebar').hidden=!showRail;
+  el('toggleSidebar').setAttribute('aria-expanded',String(showRail));
+}
+function updateDraft(){
+  const editor=el('editor');
+  if(!editor)return;
+  draft=editor.innerText;
+  if(!editor.textContent){editor.replaceChildren();draft='';}
+  el('send').disabled=!draft.trim();
+  el('status').textContent='';
+}
+function submitLocal(){
+  if(!draft.trim())return;
+  el('editor').replaceChildren();
+  updateDraft();
+  el('status').textContent='本地测试，未发送';
+  el('editor').focus();
+}
+window.fixture=function(page='home',light=false,side=true) {
+  if(!['home','chat','settings'].includes(page))throw new RangeError('Unknown local fixture page');
+  if(current!=='settings')previous=current;
+  current=page;
+  root.dataset.page=page;
+  if(page==='home') root.dataset.railHomeSurface='home';
+  else delete root.dataset.railHomeSurface;
+  root.innerHTML=page==='settings'?header(true)+settings:header(false)+`
+    <div data-app-shell-workspace="true">
+      ${navigation}
+      <main id="main" class="main-surface _MainContentSurface_fixture" data-app-shell-main-surface="true"
+            data-app-shell-focus-area="main" data-app-shell-active-page="true">
+        <div id="surfaceBacking" data-app-shell-surface-backing="true" aria-hidden="true"></div>
+        <div class="app-shell-main-content-frame" data-app-shell-page-surface="true">
+          <div id="topFade" data-app-shell-main-content-top-fade="true">
+            ${page==='home'?welcome:thread}
+            ${composer(page==='home')}
+          </div>
+        </div>
+      </main>
+    </div>`;
+  root.querySelectorAll('[data-go]').forEach(b=>{if(b.dataset.go===page)b.setAttribute('aria-current','page')});
+  theme(light);sidebar(side);
+  const e=el('editor');
+  if(e){
+    e.textContent=draft;
+    el('send').disabled=!draft.trim();
+    e.addEventListener('input',updateDraft);
+    e.addEventListener('keydown',event=>{
+      if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submitLocal();}
+    });
+    e.addEventListener('paste',event=>{
+      event.preventDefault();
+      const selection=window.getSelection();
+      if(!selection.rangeCount||!e.contains(selection.anchorNode))return;
+      const r=selection.getRangeAt(0);
+      r.deleteContents();
+      const text=document.createTextNode(event.clipboardData.getData('text/plain'));
+      r.insertNode(text);r.setStartAfter(text);r.collapse(true);
+      selection.removeAllRanges();selection.addRange(r);updateDraft();
+    });
+    e.addEventListener('drop',event=>event.preventDefault());
+  }
+  return {page:current,light:isLight,sidebar:showRail};
+};
+root.addEventListener('change',event=>{
+  if(event.target.name==='appearance-theme')theme(event.target.value==='light');
+});
+root.addEventListener('click',event=>{
+  const btn=event.target.closest('button');if(!btn)return;
+  if(btn.dataset.go)fixture(btn.dataset.go,isLight,innerWidth<=590?false:showRail);
+  else if(btn.id==='toggleSidebar')sidebar(!showRail);
+  else if(btn.id==='theme')theme(!isLight);
+  else if(btn.id==='back')fixture(previous,isLight,showRail);
+  else if(btn.id==='send')submitLocal();
+});
+fixture('home',false,innerWidth>590);
+</script>
+</body>
+</html>

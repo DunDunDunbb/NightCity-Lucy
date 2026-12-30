@@ -10,20 +10,26 @@ import uuid
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE_SHA = "4db4bc4d82c583d02f506f826e5ad1e1f6893ab89a3085468794c8b6f91f92b2"
+ARCHIVE_SHA, = re.findall(
+    r"(?m)^\s*\$releaseHash\s*=\s*'([A-F0-9]{64})'\s*$",
+    (ROOT / "tools" / "Resources.ps1").read_text(encoding="utf-8-sig"),
+)
 PREFIX = "DunGlow/"
 PLAYER = "Resources/Glide-Welcome.exe"
 EDITOR = "DunGlow.exe"
 PREVIEW = "预览.mp4"
 MOVIE = "Resources/Ink-Stream.mp4"
 ATLAS = "Resources/Studio.frames"
-NOTICES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
+NOTICES = ("LICENSE", "THIRD_PARTY_NOTICES.md", "docs/DreamSkin-LICENSE.txt")
 GUIDE = "使用说明.txt"
-DEFAULTS = ("Welcome.font", "Welcome.style", "Welcome.txt", GUIDE)
+DEFAULTS = ("Welcome.font", "Welcome.style", "Welcome.txt")
+GENERATED = (GUIDE, "Resources/" + GUIDE, "预览/应用背景.html")
+SNOW = "预览/冰蓝飘雪-本地示例-1080p60.mp4"
+PANEL = "预览/应用背景设置示例.png"
 
-# Independent hashes of the unchanged assets from the verified v1.2.3 ZIP.
-# Only the preview is distribution-only and has no local build output.
+# Fixed media hashes. The two example videos are distribution-only.
 MEDIA = {
+    SNOW: "e2ce8b65d7b9b0fbd07348ef182fdf452f121988ed891d3d0a472bfcc6929e27",
     PREVIEW: "81a75ba910690d63fef724ef4135a54ab251872a6f13b07d0289d1e6abe1e198",
     MOVIE: "1a5d643eb7fed140e82e0184c7dc07f5f4b621fd84ec31612b0f7d221b0ef4be",
     ATLAS: "81578f8a82a81ef03868ebaad8b84442887e81e7ace098e5cd1da0a8451afeb2",
@@ -76,26 +82,26 @@ def canonical(data, player=None):
 
 def compare(archive):
     app = ROOT / "app"
-    expected = {PREFIX + name for name in (PLAYER, EDITOR, *MEDIA, *NOTICES)}
+    expected = {PREFIX + name for name in (PLAYER, EDITOR, *MEDIA, *NOTICES, *GENERATED, PANEL)}
     expected.update(PREFIX + "Resources/" + name for name in DEFAULTS)
     folders = {str(p) + "/" for name in expected for p in PurePosixPath(name).parents if p.parts}
     names = archive.namelist()
     if len(names) != len(set(names)) or set(names) - folders != expected:
-        raise ValueError("Expected exactly the 17 public files in DunGlow/, without duplicates")
+        raise ValueError(f"Expected exactly the {len(expected)} public files in DunGlow/, without duplicates")
     print("PASS archive SHA-256 and public file list")
 
     for name, digest in MEDIA.items():
         with archive.open(PREFIX + name) as asset:
             if fingerprint(asset) != digest:
                 raise ValueError(f"Different release media in {name}")
-        if name != PREVIEW:
+        if name not in (PREVIEW, SNOW):
             with (app / name).open("rb") as asset:
                 if fingerprint(asset) != digest:
                     raise ValueError(f"Different local media in {name}")
-    print("PASS videos, frame cache, fonts and font notices match v1.2.3")
+    print("PASS videos, frame cache, fonts and font notices")
 
     for name in NOTICES:
-        # The checkout may use LF or CRLF for these two text files.
+        # The checkout may use LF or CRLF for notices.
         source = (ROOT / name).read_bytes()
         if (app / name).read_bytes() != source or (
             archive.read(PREFIX + name).replace(b"\r\n", b"\n") != source.replace(b"\r\n", b"\n")
@@ -106,9 +112,14 @@ def compare(archive):
         # the public package against the factory defaults in the checkout.
         name = "Resources/" + file
         source = (ROOT / "defaults" / file).read_bytes()
-        if archive.read(PREFIX + name) != source or (file == GUIDE and (app / name).read_bytes() != source):
+        if archive.read(PREFIX + name) != source:
             raise ValueError(f"Different {name}")
-    print("PASS licenses, guide and factory settings match this checkout")
+    if archive.read(PREFIX + PANEL) != (ROOT / "docs" / "wallpaper.png").read_bytes():
+        raise ValueError("Unexpected wallpaper setup preview")
+    for name in GENERATED:
+        if archive.read(PREFIX + name) != (app / name).read_bytes():
+            raise ValueError(f"Different generated file {name}")
+    print("PASS licenses, guides, wallpaper preview and factory settings match this checkout")
 
     released_player = archive.read(PREFIX + PLAYER)
     built_player = (app / PLAYER).read_bytes()
@@ -124,11 +135,11 @@ def compare(archive):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("zip", type=Path, help="DunGlow-1.3.0-Win64.zip")
+    parser.add_argument("zip", type=Path, help="DunGlow-1.4.2-Win64.zip")
     args = parser.parse_args()
     with args.zip.open("rb") as source:
         if fingerprint(source) != ARCHIVE_SHA.lower():
-            raise ValueError("Expected the original DunGlow v1.3.0 archive")
+            raise ValueError("Expected the original DunGlow v1.4.2 archive")
         source.seek(0)
         with ZipFile(source) as archive:
             compare(archive)

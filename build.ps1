@@ -3,13 +3,20 @@
 param(
     [string]$Package,
     [switch]$Test,
-    [switch]$Playback
+    [switch]$Playback,
+    [string]$WallpaperImage
 )
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess) {
     throw 'Use 64-bit PowerShell on Windows 11 x64.'
 }
 if ($Package) { $Package = (Get-Item -LiteralPath $Package).FullName }
+if ($WallpaperImage) {
+    $WallpaperImage = (Get-Item -LiteralPath $WallpaperImage -ErrorAction Stop).FullName
+    if ((Get-FileHash -LiteralPath $WallpaperImage -Algorithm SHA256).Hash -ne 'A49CD3C344FA701B29FC8869FA482D95A9F4382536AD92F73E4158E39A54DD72') {
+        throw 'Use the original local preview PNG. Other images must go through the user image decoder.'
+    }
+}
 Push-Location -LiteralPath $PSScriptRoot
 try {
     $fx = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -21,7 +28,8 @@ try {
         [void][IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot $dir))
     }
     . .\tools\Resources.ps1
-    Get-NightCityResources -Package $Package -Project $PSScriptRoot
+    $wallFromPackage = Get-NightCityResources -Package $Package -Project $PSScriptRoot
+    if (-not $WallpaperImage) { $WallpaperImage = $wallFromPackage }
 
     # Build directly with the desktop framework and Windows metadata.
     $meta=@('Windows.Foundation.winmd','Windows.UI.winmd','Windows.Graphics.winmd','Windows.System.winmd','Windows.Media.winmd','Windows.Storage.winmd','Windows.Data.winmd','Windows.Foundation.FoundationContract.winmd') | ForEach-Object { Join-Path $wm $_ } | Where-Object { Test-Path -LiteralPath $_ }
@@ -42,6 +50,10 @@ try {
     & .\work\Icon.exe 'work\DunGlow.ico'
     if ($LASTEXITCODE) { throw 'Cannot build the icon.' }
     $playerFiles = @('src\WelcomePlayer.cs','src\Windows\CodexLaunch.cs','src\Windows\FadeReady.cs','src\Windows\ThemeColor.cs')
+    if ($WallpaperImage) {
+        $playerFiles += @('/define:WALL_PLAYER',"/r:$wm\Windows.ApplicationModel.winmd",
+            'src\Wallpaper\WallOwner.cs','src\Wallpaper\WallProgram.cs','src\Wallpaper\WallIntro.cs')
+    }
     New-NightCityBinary 'app\Resources\Glide-Welcome.exe' ($native + @('/target:winexe','/win32icon:work\DunGlow.ico') + $playerFiles)
 
     $player = (Get-FileHash -LiteralPath 'app\Resources\Glide-Welcome.exe').Hash
@@ -53,13 +65,42 @@ try {
     & "$fx\MSBuild.exe" .\Bake.targets /nologo /v:minimal /t:Bake
     if ($LASTEXITCODE) { throw 'Cannot compile the settings panel.' }
     $studio = @('/define:STUDIO','/resource:work\DunGlow.png,dunglow.png','/resource:work\DunGlow.ico,dunglow.ico','src\StudioPlayer.cs','src\PreferenceStore.cs','src\SceneLibrary.cs','src\ThemePack.cs','src\ReleaseCheck.cs','src\ShareHost.cs',
-        'src\StudioSurface.cs','src\StudioScene.cs','src\Studio.cs','src\PersonalStudio.cs','src\SignaturePad.cs','work\Integrity.cs','src\Windows\WatchControl.cs','src\Windows\WatchTray.cs')
+        'src\StudioSurface.cs','src\StudioScene.cs','src\Studio.cs','src\PersonalStudio.cs','src\SignaturePad.cs','work\Integrity.cs','src\Windows\WatchControl.cs','src\Windows\WatchTray.cs',
+        'src\UpdateStudio.cs','src\UpdateArchive.cs','src\UpdateInstaller.cs')
     $desk = @($native | Where-Object { $_ -ne 'src\Windows\WindowFeed.cs' }) + $studio + @('src\Windows\CodexLaunch.cs')
+    if ($WallpaperImage) {
+        Copy-Item -LiteralPath $WallpaperImage -Destination 'work\wall-source.png' -Force
+        $desk += @('/define:WALLPAPER',"/r:$wm\Windows.ApplicationModel.winmd",'/resource:work\wall-source.png,dunglow.lucy.png',
+            '/resource:src\Wallpaper\Panel.xaml,dunglow.wall.xaml','/resource:src\Wallpaper\Wallpaper.css,dunglow.wallpaper.css',
+            'src\Wallpaper\WallProfile.cs','src\Wallpaper\WallImage.cs','src\Wallpaper\WallOwner.cs','src\Wallpaper\WallClip.cs',
+            'src\Wallpaper\WallTheme.cs','src\Wallpaper\WallSheet.cs','src\Wallpaper\WallSession.cs',
+            '/r:System.Management.dll','src\Wallpaper\WallOrigin.cs',
+            'src\Wallpaper\WallProgram.cs','src\Wallpaper\WallIntro.cs',
+            'src\Wallpaper\WallActions.cs','src\Wallpaper\WallStudio.cs')
+        [void][IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'app\docs'))
+        Copy-Item -LiteralPath 'docs\DreamSkin-LICENSE.txt' -Destination 'app\docs'
+        New-NightCityBinary 'work\WallPreview.exe' @('/target:exe','/main:WallPreview',
+            '/resource:work\wall-source.png,dunglow.lucy.png','/resource:src\Wallpaper\Wallpaper.css,dunglow.wallpaper.css',
+            'src\Wallpaper\WallProfile.cs','src\Wallpaper\WallImage.cs','src\Wallpaper\WallTheme.cs','src\Wallpaper\WallClip.cs','tools\WallPreview.cs')
+        & .\work\WallPreview.exe
+        if ($LASTEXITCODE) {throw 'Could not build the interactive wallpaper demo.'}
+        $desk += 'work\WallStamp.cs'
+    }
     New-NightCityBinary 'app\DunGlow.exe' ($desk + @('/target:winexe',
         '/resource:work\markup\Studio.g.resources,DunGlow.g.resources',
         '/win32icon:work\DunGlow.ico','/main:NightCity.WelcomeDesk.StartStudio'))
 
     if ($Test -or $Playback) {
+        function New-DunGlowTestProfile([string]$Location) {
+            $testAssets = Join-Path $Location 'Resources'
+            [void][IO.Directory]::CreateDirectory($testAssets)
+            foreach($file in 'Glide-Welcome.exe','Ink-Stream.mp4','Studio.frames','Fonts'){
+                Copy-Item -LiteralPath (Join-Path 'app\Resources' $file) -Destination $testAssets -Recurse
+            }
+            foreach($file in 'Welcome.txt','Welcome.style','Welcome.font'){
+                Copy-Item -LiteralPath (Join-Path 'defaults' $file) -Destination $testAssets
+            }
+        }
         # --check only performs resource and offscreen rendering checks.
         $hostPath = Join-Path $PSScriptRoot 'app\DunGlow.exe'
         $run = Start-Process -FilePath $hostPath -ArgumentList '--check' -PassThru -Wait -WindowStyle Hidden
@@ -75,32 +116,37 @@ try {
         $check = Join-Path $tempDir 'Checks.exe'
         New-NightCityBinary $check ($native + $studio + $playerFiles + @('tests\Checks.cs','tests\LandingChecks.cs','tests\WatchChecks.cs',
             'tests\SignatureChecks.cs','tests\ReleaseChecks.cs','tests\ThemeChecks.cs','tests\PolicyChecks.cs',
+            'tests\UpdateArchiveChecks.cs','tests\UpdateInstallChecks.cs',
             '/target:exe','/define:TEST_HOST','/main:Checks'))
         & $check | Tee-Object -FilePath .\proof\core.txt
         if ($LASTEXITCODE) { throw 'Core checks failed.' }
+        if ($WallpaperImage) {
+            $wallTest = Join-Path $tempDir 'walls'
+            # Keep personal settings, paths, imported media and signatures out of tests.
+            New-DunGlowTestProfile $wallTest
+            [IO.File]::WriteAllText((Join-Path $wallTest 'label.test'),'Isolated test')
+            $testExe = Join-Path $wallTest 'PanelChecks.exe'
+            New-NightCityBinary $testExe ($desk + @('/target:exe','/define:TEST_HOST,WALL_TEST',
+                '/resource:work\markup\Studio.g.resources,PanelChecks.g.resources','/main:PanelChecks',
+                'tests\Wallpaper\PanelChecks.cs','tests\Wallpaper\SheetChecks.cs',
+                'tests\WallImageChecks.cs','tests\WallProfileChecks.cs','tests\WallOwnerChecks.cs'))
+            & $testExe '.\proof\wall' | Tee-Object -FilePath .\proof\wall-panel.txt
+            if ($LASTEXITCODE) { throw 'Wallpaper checks failed.' }
+        }
     }
     if ($Playback) {
-        New-NightCityBinary 'app\LayoutCheck.exe' ($desk + @('/target:exe',
+        $layoutTest=Join-Path $tempDir 'layout'
+        New-DunGlowTestProfile $layoutTest
+        $layoutExe=Join-Path $layoutTest 'LayoutCheck.exe'
+        New-NightCityBinary $layoutExe ($desk + @('/target:exe',
             '/resource:work\markup\Studio.g.resources,LayoutCheck.g.resources',
             '/define:TEST_HOST','/main:LayoutCheck','tests\Layout.cs','tests\StudioChecks.cs'))
-        & .\app\LayoutCheck.exe trial | Tee-Object -FilePath .\proof\layout.txt
+        & $layoutExe trial | Tee-Object -FilePath .\proof\layout.txt
         if ($LASTEXITCODE) { throw 'Settings or full-screen rendering checks failed.' }
         # Provision separate resources for tests that intentionally save and
         # reopen their own preferences. Never copy the editor's user profile.
         $sceneTest=Join-Path $tempDir 'editor'
-        $assets=Join-Path $sceneTest 'Resources'
-        [void][IO.Directory]::CreateDirectory($assets)
-        foreach($file in 'Glide-Welcome.exe','Ink-Stream.mp4','Studio.frames'){
-            Copy-Item -LiteralPath (Join-Path "$PSScriptRoot\app\Resources" $file) -Destination $assets
-        }
-        foreach($font in 'round','tech'){
-            $fonts=Join-Path $assets "Fonts\$font"
-            [void][IO.Directory]::CreateDirectory($fonts)
-            Copy-Item -LiteralPath "app\Resources\Fonts\$font\Face.ttf" -Destination $fonts
-        }
-        foreach($file in 'Welcome.txt','Welcome.font','Welcome.style'){
-            Copy-Item -LiteralPath (Join-Path "$PSScriptRoot\defaults" $file) -Destination $assets
-        }
+        New-DunGlowTestProfile $sceneTest
         [IO.File]::WriteAllText((Join-Path $sceneTest 'test-sandbox'),'DunGlow')
         $editorFlow=Join-Path $sceneTest 'EditorFlow.exe'
         New-NightCityBinary $editorFlow ($desk + @('/target:exe','/resource:work\markup\Studio.g.resources,EditorFlow.g.resources',

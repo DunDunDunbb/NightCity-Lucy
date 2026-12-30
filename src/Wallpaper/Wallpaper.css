@@ -1,0 +1,132 @@
+/* DunGlow · by DunDunDun. Paint-only theme. The selector mapping was informed
+   by Codex Dream Skin (MIT), see THIRD_PARTY_NOTICES and DreamSkin-LICENSE.
+   The native document keeps its own stacking, geometry and input elements. */
+@keyframes dunglow-sky-14 {
+  0%,100% { transform: translate3d(-.23%,.08%,0) scale(1.01); filter: brightness(.975); }
+  50%     { transform: translate3d(.23%,-.08%,0) scale(1.01); filter: brightness(1.075); }
+}
+/* Each layer travels exactly one tile, at constant vertical velocity. The
+   separate horizontal easing reaches zero velocity on both sides of the seam. */
+@keyframes dunglow-far-14 {
+  from { transform: translate3d(0,0,0); }
+  to   { transform: translate3d(0,@FARH@px,0); }
+}
+@keyframes dunglow-near-14 {
+  from { transform: translate3d(0,0,0); }
+  to   { transform: translate3d(0,@NEARH@px,0); }
+}
+@keyframes dunglow-breeze-14 {
+  0%,100% { translate: 0 0; }
+  50% { translate: var(--dg14-breeze) 0; }
+}
+@media screen and (forced-colors: none) {
+  html:has(@MAIN@@LIVE@):has(:is(.thread-scroll-container,[data-codex-composer-root][data-composer-placement="thread"],@MAIN@ [data-testid="home-icon"],[data-codex-composer-root][data-composer-placement="home"],[data-rail-home-surface="home"] main [role="main"],.home-banners)@LIVE@):not(:has(:is([data-settings-panel-slug],input[name="appearance-theme"],[data-testid="theme-preview"])@LIVE@)) {
+    --dg14-paper: 15 19 27;
+    --dg14-glass: 22 29 40;
+    --dg14-frost: @BLUR@px;
+    --dg14-strength: @READING@;
+    --dg14-art: url("@IMAGE@");
+    --dg14-pearl: 1;
+    background-color: rgb(var(--dg14-paper)) !important;
+
+    &.electron-light:not([data-theme="dark"]), &[data-theme="light"] {
+      --dg14-paper: 245 248 252;
+      --dg14-glass: 249 252 255;
+      --dg14-pearl: .83;
+    }
+    /* An inactive, cached Home subtree must never brighten a conversation. */
+    &:has(:is([data-codex-composer-root][data-composer-placement="home"],@MAIN@ [data-testid="home-icon"],[data-rail-home-surface="home"] main [role="main"],.home-banners)@LIVE@):not(:has(:is(.thread-scroll-container, [data-composer-placement="thread"])@LIVE@)) {
+      --dg14-strength: @HOME@;
+    }
+    & body {
+      background: rgb(var(--dg14-paper)) !important;
+      isolation: isolate;
+    }
+    /* This is the lowest layer inside body. It is never placed on top of text. */
+    & body::before {
+      content: "" !important;
+      display: block !important;
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: -1 !important;
+      pointer-events: none !important;
+      background:
+        linear-gradient(180deg,rgb(var(--dg14-paper) / .46),transparent 20%,transparent 66%,rgb(var(--dg14-paper) / .32)),
+        var(--dg14-art) @X@% @Y@% / cover no-repeat !important;
+      opacity: calc(var(--dg14-strength) * var(--dg14-pearl)) !important;
+      transition: opacity 430ms cubic-bezier(.23,.68,.31,1) !important;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      & body::before { @MOVIE@ animation: @MOTION@ !important; }
+      & body::after, & :is(body > #root,body > #app)::before {
+        content: @FLAKES@ !important;
+        position: fixed !important;
+        inset: calc(0px - var(--dg14-fall)) -34px 0 !important;
+        pointer-events: none !important;
+        z-index: -1 !important;
+        mask-image: linear-gradient(90deg,#000 12%,#000c 26%,#0003 46%,#0002 64%,#000b 80%,#000 94%);
+        opacity: calc(var(--dg14-strength) * var(--dg14-pearl) * .94) !important;
+        transition: opacity 430ms cubic-bezier(.23,.68,.31,1) !important;
+      }
+      & :is(body > #root,body > #app)::before {
+        --dg14-fall: @FARH@px;
+        --dg14-breeze: 16px;
+        background: @FAR@ 0 0 / @FARW@px @FARH@px repeat !important;
+        animation: dunglow-far-14 27s linear infinite, dunglow-breeze-14 13.5s ease-in-out infinite !important;
+      }
+      & body::after {
+        --dg14-fall: @NEARH@px;
+        --dg14-breeze: -30px;
+        background: @NEAR@ 0 0 / @NEARW@px @NEARH@px repeat !important;
+        animation: dunglow-near-14 27s linear infinite, dunglow-breeze-14 9s ease-in-out infinite !important;
+      }
+      @starting-style {
+        & body::before, & body::after, & :is(body > #root,body > #app)::before { opacity: 0 !important; }
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      & body::before { animation: none !important; transition: none !important; }
+    }
+    /* Clear only the shell's paint. In 26.1218 the backing can paint through
+       a pseudo-element. Never hide a child, reset every .bg-surface or restyle a message. */
+    & :is(body > #root,body > #app, @MAIN@, [data-app-shell-workspace="true"], [data-app-shell-page-surface="true"], [data-app-shell-surface-backing],
+         [data-app-shell-focus-area="main"] > .bg-surface, [data-app-shell-pane-frame],
+         .thread-scroll-container,[data-app-shell-active-page="true"],.macos-window-backdrop)@LIVE@,
+    & [data-app-shell-surface-backing]::before,
+    & [data-app-shell-surface-backing]::after,
+    & [data-app-shell-main-content-top-fade]:empty,
+    & .app-shell-main-content-top-fade:empty {
+      background: transparent !important;
+    }
+    & [data-app-shell-surface-backing]::before, & [data-app-shell-surface-backing]::after {
+      box-shadow: none !important;
+    }
+    /* A floating rail covers the transcript. Keep its native opaque paint
+       and that of its navigation so text never shows through, even at 0 blur. */
+    @media (width > 590px) {
+      & aside.app-shell-left-panel:not([data-app-shell-responsive-sidebar="true"],[data-app-shell-responsive-sidebar="true"] *,
+          [data-app-shell-docking-peek="true"],[data-app-shell-docking-peek="true"] *)@LIVE@ {
+        background: linear-gradient(180deg,rgb(var(--dg14-paper) / .62),rgb(var(--dg14-paper) / .50)) !important;
+        backdrop-filter: blur(var(--dg14-frost)) !important;
+        & :is(nav,.sidebar-navigation)@LIVE@ { background: transparent !important; }
+      }
+    }
+    & header:is([data-app-shell-titlebar],.app-header-tint,[data-app-shell-header-edge-scroll]) {
+      background: rgb(var(--dg14-paper) / .52) !important;
+    }
+    & :is(@COMPOSER@,[data-composer-home-utility-bar-position="above"])@LIVE@ {
+      background: rgb(var(--dg14-glass) / .81) !important;
+      backdrop-filter: blur(var(--dg14-frost)) !important;
+    }
+    & :is(@COMPOSER@) > [class*="_ComposerLayoutBody_"] {
+      background: transparent !important;
+    }
+    & :is(@COMPOSER@):focus-within, & [data-composer-placement="thread"] :is(@COMPOSER@) {
+      background-color: rgb(var(--dg14-glass) / .91) !important;
+    }
+    & main [class*="shiftWithTranscript"].pointer-events-none.bottom-0::before,
+    & main [class*="shiftWithTranscript"].pointer-events-none.bottom-0::after {
+      background: transparent !important;
+    }
+  }
+}

@@ -104,17 +104,18 @@ class LayoutCheck{
             off.IsChecked=true;off.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Check(win.Find<Canvas>("Options").IsEnabled,"toggle on");
             if(Array.IndexOf(args,"trial")>=0){
-                string initial=File.ReadAllText("app/Resources/Welcome.txt");
+                string caption=Path.Combine(ShareHost.Root,"Welcome.txt");
+                string initial=File.ReadAllText(caption);
                 win.Find<TextBox>("Caption").Text="DunGlow";Pump(250);
                 Trial();
-                Check(File.ReadAllText("app/Resources/Welcome.txt")==initial,"draft persisted");
+                Check(File.ReadAllText(caption)==initial,"draft persisted");
                 Click("Photo");Pump(350);Click("Play");
                 fonts.SelectedIndex=2;Click("Mist");Trial();
                 off.IsChecked=false;off.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Trial();
                 off.IsChecked=true;off.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Trial(1050);
-                Check(File.ReadAllText("app/Resources/Welcome.txt")==initial,"draft changed disk");
+                Check(File.ReadAllText(caption)==initial,"draft changed disk");
             }
             Console.WriteLine("PASS control and preview checks "+num);
             win.Hide();return 0;

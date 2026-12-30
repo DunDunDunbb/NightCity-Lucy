@@ -115,6 +115,8 @@ class Checks {
             Config();Layouts(Path.GetFullPath("app/Resources"));
             WelcomePlayer.ControlTest();LandingChecks.Run();WatchChecks.Run();
             checks+=ReleaseChecks.Run();
+            checks+=UpdateArchiveChecks.Run();
+            checks+=UpdateInstallChecks.Run();
             checks+=SignatureChecks.Run();
             checks+=PolicyChecks.Run();
             checks+=ThemeChecks.Run();

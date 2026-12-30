@@ -101,6 +101,9 @@ internal sealed partial class Studio:Window {
         }
         Report(prof,"image");wired=true;
         ShowModel(saved.Copy()); Report(prof,"arrange");
+#if WALLPAPER
+        WallControls();
+#endif
         initial=false;
         if(style.Visible&&Valid()&&type.Plan!=null){
             type.Time(StrokePlan.In);
@@ -118,6 +121,10 @@ internal sealed partial class Studio:Window {
         };
         if(launchFailure!=0)Say(ShareHost.Result(launchFailure),true);
         Closed+=delegate{
+            ReleaseUpdate();
+#if WALLPAPER
+            CloseWallpaper();
+#endif
             if(Trial!=null)Trial.Cancel();
             disposed=true;rebuild.Stop();Unhook();
             pad.StopReplay();film.AttachScene(null);scenes.Dispose();
@@ -125,6 +132,10 @@ internal sealed partial class Studio:Window {
         };
         StateChanged+=delegate{if(WindowState==WindowState.Minimized)Pause();};
         Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs args){
+            if(UpdateVisible){DismissUpdate();args.Cancel=true;return;}
+#if WALLPAPER
+            if(!ConfirmWallpaperClose()){args.Cancel=true;return;}
+#endif
             if(busy){Note("请等当前处理完成后再关闭。");args.Cancel=true;return;}
             if(draft!=null){
                 if(!draft.Same(style)){
@@ -216,7 +227,22 @@ internal sealed partial class Studio:Window {
         input.LostKeyboardFocus+=delegate{Find<Border>("EditBox").BorderBrush=Ink(0x364152);};
         rebuild.Tick+=delegate{rebuild.Stop();Edit(true);};
         fonts.SelectionChanged+=delegate{if(wired&&fonts.SelectedIndex>=0){EnsureFont(fonts.SelectedIndex);style.Font=S.Fonts[fonts.SelectedIndex];Edit(true);ShowScale();}};
-        show.Click+=delegate{style.Visible=show.IsChecked==true;Decorate();Edit(true);};
+        show.Click+=delegate{
+            style.Visible=show.IsChecked==true;
+            bool restored=false;
+            if(!style.Visible){
+                if(style.Personal.Timed&&!GreetingDraft.Valid(style.Greeting)){
+                    style.Personal.Greetings[style.Period]=saved.Personal.Greetings[style.Period];
+                    restored=true;
+                }else if(!style.Personal.Timed&&!String.IsNullOrEmpty(style.Text)&&!GreetingDraft.Valid(style.Text)){
+                    style.Text=saved.Text;
+                    restored=true;
+                }
+            }
+            if(restored)input.Text=style.Greeting;
+            Decorate();Edit(true);
+            if(restored)Say("欢迎语已关闭，未完成的文字已恢复为上次保存的内容。");
+        };
         login.Click+=delegate{ShowWatch(WatchControl.Choice(watchDraft,true,login.IsChecked==true));CheckState();};
         watch.Click+=delegate{ShowWatch(WatchControl.Choice(watchDraft,false,watch.IsChecked==true));CheckState();};
         quick.Click+=delegate{style.Quick=quick.IsChecked==true;CheckState();};
@@ -247,6 +273,13 @@ internal sealed partial class Studio:Window {
         if(e.ChangedButton==MouseButton.Left&&e.ButtonState==MouseButtonState.Pressed)try{DragMove();}catch(InvalidOperationException){}
     }
     void OnKey(object sender,KeyEventArgs e){
+        if(UpdateVisible){
+            if(e.Key==Key.Escape){DismissUpdate();e.Handled=true;}
+            return;
+        }
+#if WALLPAPER
+        if(WallKey(e))return;
+#endif
         if(Trial!=null){
             if(e.Key==Key.Escape||e.Key==Key.F11)Trial.Cancel();
             e.Handled=true;return;
@@ -321,6 +354,16 @@ internal sealed partial class Studio:Window {
             watchSaved=WatchControl.State();
             loginBlocked=(watchSaved&WatchControl.Login)!=0&&WatchControl.BlockedByWindows();
             ShowWatch(watchSaved);
+#if WALLPAPER && !TEST_HOST
+            if(WatchControl.Entry().State()<0){
+                // A side-by-side preview must not stop the installed watcher's
+                // session or take over its login shortcut.
+                watch.IsEnabled=login.IsEnabled=false;
+                watch.ToolTip=login.ToolTip="此电脑的自启由另一份 DunGlow 管理。请先在原托盘中停用监听并移除自启。";
+                ToolTipService.SetShowOnDisabled(watch,true);
+                ToolTipService.SetShowOnDisabled(login,true);
+            }
+#endif
         }catch{
             watch.IsEnabled=login.IsEnabled=false;
             bad="未能读取托盘或登录设置。";
@@ -386,6 +429,9 @@ internal sealed partial class Studio:Window {
         }
     }
     void StartType(){
+#if WALLPAPER
+        if(wallPage)return;
+#endif
         if(!style.Visible||type.Plan==null||!Valid())return;
         drawing=true;letterClock.Restart();type.Time(StrokePlan.In);
         Subscribe();
@@ -549,6 +595,9 @@ internal sealed partial class Studio:Window {
         if(result!=0&&result!=3)Say(ShareHost.Result(result),true);
     }
     void BeginLaunch(bool save){
+#if WALLPAPER
+        if(LaunchFromWall())return;
+#endif
         if(working||!Btn("Launch").IsEnabled||save&&!Commit())return;
         Pause();working=true;Say("正在打开 Codex…");
         root.IsEnabled=false;Btn("Launch").IsEnabled=false;
@@ -591,11 +640,39 @@ internal static class StartStudio {
     [STAThread]static int Main(string[] args){
         if(args.Length==1 && args[0]=="--check")return CheckPackage();
         if(args.Length>1)return 2;
+#if WALLPAPER
+        if(args.Length==1&&args[0]=="--background")return ShowSettings(0,true);
+        if(args.Length==1&&args[0]=="--check-recovery"){
+            // Windows metadata only. No attachment, application launch or UI.
+            try{
+                var origin=DunGlow.Wallpaper.WallOrigin.Recoverable();
+                if(origin==null)return 45;
+                return origin.Verify()&&origin.StillOpen()?0:46;
+            }catch{return 47;}
+        }
+        if(args.Length==1&&args[0]=="--check-background"){
+            try{
+                if(ShareHost.WallpaperProgram()==null||!ShareHost.HasManager())return 40;
+                if(!File.Exists(ShareHost.PreviewPage()))return 43;
+                bool invalid;
+                var p=DunGlow.Wallpaper.WallProfile.Load(ShareHost.Root,out invalid);
+                if(invalid)return 44;
+                var data=DunGlow.Wallpaper.WallTheme.Sheet(p);
+                if(!data.Contains("data:image/")||!data.Contains("z-index: -1"))return 41;
+                return CheckPackage();
+            }catch{return 42;}
+        }
+#endif
         if(args.Length==1&&args[0]!="--settings")return WatchControl.Command(args[0]);
+        if(args.Length==1)UpdateInstaller.FinishPrevious();
         int failure=0;
         try{
             bool manual=args.Length==1,shift=(GetKeyState(0x10)&0x8000)!=0;
             if(!manual&&!shift&&ShouldLaunch(false,false,WelcomeStore.Read())&&ShareHost.Installed(ShareHost.Family)){
+#if WALLPAPER
+                bool invalid;
+                if(DunGlow.Wallpaper.WallProfile.Load(ShareHost.Root,out invalid).Enabled||invalid)return ShowSettings(0,true);
+#endif
                 using(WatchControl.MarkManual())using(var playback=ShareHost.LaunchByClick()){
                     if(playback!=null&&playback.WaitForExit(70000))failure=playback.ExitCode;
                     else failure=5;
@@ -627,15 +704,25 @@ internal static class StartStudio {
                 int lit=0;
                 for(int i=2;i<bytes.Length;i+=4)if(bytes[i]>135)lit++;
                 if(lit<1500)return 13;
+#if WALLPAPER
+                ui.ShowWallpaper(true,true);
+                grid.Measure(new Size(1016,664));grid.Arrange(new Rect(0,0,1016,664));grid.UpdateLayout();
+                if(ui.Wall<Image>("Art").Source==null||ui.Wall<Grid>("WallPanel").ActualWidth!=1016)return 14;
+                shot.Render(grid);
+                ui.ShowWallpaper(false);
+#endif
                 return 0;
             }finally{ui.Close();app.Shutdown();}
         }catch{return 7;}
     }
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    static int ShowSettings(int failure){
+    static int ShowSettings(int failure,bool background=false){
         try{
             var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
             var ui=new Studio(failure);
+#if WALLPAPER
+            if(background)ui.ShowWallpaper(true);
+#endif
             app.MainWindow=ui;
             return app.Run(ui);
         }catch(Exception){

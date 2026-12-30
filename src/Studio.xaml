@@ -167,10 +167,16 @@
           <TextBlock>播放设置</TextBlock>
         </StackPanel>
       </Button>
-      <Button Name="Sharing" Style="{StaticResource B}" Width="127" Height="34" ToolTip="主题分享、迁移设置与版本更新">
+      <Button Name="Sharing" Style="{StaticResource B}" Width="76" Height="34" ToolTip="主题分享、迁移设置与关于">
         <StackPanel Orientation="Horizontal">
           <Path Stroke="#A9D9FF" StrokeThickness="1.45" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,1,8,0" Data="M1 10 V14 Q1 16 3 16 H14 Q16 16 16 14 V10 M8.5 11 V1 M4.5 5 L8.5 1 L12.5 5"/>
-          <TextBlock>主题与更新</TextBlock>
+          <TextBlock>主题</TextBlock>
+        </StackPanel>
+      </Button>
+      <Button Name="UpdateNow" Style="{StaticResource B}" Height="34" Width="65" ToolTip="检查 DunGlow 正式版更新" AutomationProperties.Name="检查更新">
+        <StackPanel Orientation="Horizontal">
+          <Path Stroke="#A9D9FF" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,1,7,0" Data="M8 1 V11 M3.5 6.5 L8 11 L12.5 6.5 M1 12 V14 Q1 16 3 16 H13 Q15 16 15 14 V12"/>
+          <TextBlock Foreground="#B8DFFF">更新</TextBlock>
         </StackPanel>
       </Button>
       <Border Width="1" Height="16" Background="#384253" Margin="12,0"/>
@@ -557,14 +563,14 @@
     <Border Style="{StaticResource Pane}" Margin="0,16,0,0">
      <StackPanel>
       <TextBlock Style="{StaticResource Heading}">版本更新</TextBlock>
-      <TextBlock Name="UpdateState" Style="{StaticResource Sub}" Margin="0,7,0,0">点击检查时才连接 GitHub，只读取公开的最新正式版信息。</TextBlock>
+      <TextBlock Name="UpdateState" Style="{StaticResource Sub}" Margin="0,7,0,0">点击后检查 GitHub 正式版，下载校验后由你确认安装。</TextBlock>
       <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
        <Button Name="CheckUpdate" Style="{StaticResource Flat}" Content="检查更新"/>
        <Button Name="OpenReleases" Style="{StaticResource B}" Width="166" Margin="8,0,0,0" Foreground="#A9D9FF" Content="在 GitHub 查看版本  ↗"/>
       </StackPanel>
      </StackPanel>
     </Border>
-    <TextBlock Style="{StaticResource Sub}" Margin="0,18,0,0" TextWrapping="Wrap" LineHeight="23">升级前先导出主题，解压新版后导入即可。若有手写签名，请记得勾选「包含手写笔迹」。<LineBreak/>DunGlow 是独立的开屏工具，使用 Windows 启动记录，无需修改 Codex 客户端。</TextBlock>
+    <TextBlock Style="{StaticResource Sub}" Margin="0,18,0,0" TextWrapping="Wrap" LineHeight="23">应用内更新会保留你的设置、签名和个人素材。请先保存修改，再安装新版本。<LineBreak/>更新只会重启 DunGlow，不会改动 Codex 的安装文件。</TextBlock>
    </StackPanel>
   </Grid>
  </Grid>
@@ -587,5 +593,40 @@
   </Grid>
   <Grid Grid.Row="1" Name="Screen" Margin="12,0"/>
   <Grid Grid.Row="2" Name="BigTransport" Margin="14,0"/>
+</Grid>
+<Grid Name="UpdatePanel" Grid.RowSpan="3" Visibility="Collapsed" Background="#AB070A10"
+      KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
+ <Border Width="488" VerticalAlignment="Center" CornerRadius="19" Background="#181F2A" BorderThickness="1" BorderBrush="#39475A" Padding="27,25">
+  <StackPanel>
+   <Grid>
+    <StackPanel Orientation="Horizontal">
+     <Border Background="#253D57" Width="42" Height="42" CornerRadius="13">
+      <Path Stroke="#ABDAFF" StrokeThickness="1.9" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M10 1 V13 M4 7 L10 13 L16 7 M1 14 V16 Q1 19 4 19 H16 Q19 19 19 16 V14"/>
+     </Border>
+     <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+      <TextBlock Name="UpdateTitle" FontSize="19" FontWeight="DemiBold"/>
+      <TextBlock Name="UpdateVersion" Style="{StaticResource Sub}" Margin="0,3,0,0" Foreground="#AEC4DE"/>
+     </StackPanel>
+    </StackPanel>
+   </Grid>
+   <Border Background="#121924" BorderThickness="1" BorderBrush="#2C394A" CornerRadius="11" Margin="0,21,0,0" Padding="15,13">
+    <StackPanel>
+     <TextBlock Name="UpdateDetails" TextWrapping="Wrap" Foreground="#DDE8F5" LineHeight="22"/>
+     <Grid Name="UpdateMeter" Visibility="Collapsed" Margin="0,11,0,3">
+      <Border Background="#324359" Height="5" CornerRadius="3"/>
+      <Border Name="UpdateBar" HorizontalAlignment="Left" Background="#99D0FF" Height="5" CornerRadius="3" Width="0"/>
+     </Grid>
+     <TextBlock Name="UpdateHint" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,7,0,0" LineHeight="20"/>
+    </StackPanel>
+   </Border>
+   <Grid Margin="0,21,0,0">
+    <Button Name="UpdateSource" Style="{StaticResource B}" Content="GitHub 发行页  ↗" Width="118" Height="36" Margin="-6,0,0,0" FontSize="13" HorizontalAlignment="Left" Foreground="#A9D9FF" ToolTip="DunDunDunbb/NightCity-Lucy"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+     <Button Name="UpdateCancel" Content="关闭" Style="{StaticResource B}" Width="85" Height="38" BorderBrush="#3C4B60"/>
+     <Button Name="UpdateAction" Style="{StaticResource B}" Margin="10,0,0,0" Padding="16,0" MinWidth="110" Height="38" Background="{StaticResource Accent}" Foreground="#102032" FontWeight="DemiBold"/>
+    </StackPanel>
+   </Grid>
+  </StackPanel>
+ </Border>
 </Grid>
 </Grid>

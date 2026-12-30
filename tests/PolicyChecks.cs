@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using NightCity.WelcomeDesk;
 
 // No wall clock, installed resources, media decoder or desktop session involved.
 internal static class PolicyChecks {
@@ -42,6 +43,42 @@ internal static class PolicyChecks {
         Check(policy.Resolve(draft,Launch,new Pick()).Shown=="Fixed","fixed message");
         draft.Personal.Timed=true;draft.Visible=false;
         Check(policy.Resolve(draft,Launch,new Pick()).Shown=="","hidden timed message");
+    }
+    static void DisabledGreetings(){
+        var hidden=new Style{Visible=false,Text="",PreviewPeriod=0};
+        hidden.Personal.Daily=true;
+        GreetingDraft.SetTimed(hidden,true);
+        Check(hidden.Visible&&hidden.HasCaption&&hidden.Personal.Timed,"enabling timed greetings reveals a hidden caption");
+        GreetingDraft.SetTimed(hidden,false);
+        Check(!hidden.Visible&&!hidden.HasCaption&&!hidden.Personal.Timed&&hidden.Text==""&&hidden.Personal.Daily,
+            "empty fixed greeting returns to a valid hidden state");
+        var fixedText=new Style{Text="DunGlow"};
+        GreetingDraft.SetTimed(fixedText,true);
+        GreetingDraft.SetTimed(fixedText,false);
+        Check(fixedText.Visible&&fixedText.Shown=="DunGlow","keep a valid fixed greeting visible");
+        var signed=new Style{Text=""};
+        signed.Personal.Signature=new Handwriting(new[]{new[]{new Handwriting.Sample(30,50,0)}});
+        signed.Personal.UseInk=true;
+        GreetingDraft.SetTimed(signed,true);
+        GreetingDraft.SetTimed(signed,false);
+        Check(signed.Visible&&signed.HasInk&&signed.HasCaption,"an empty fixed label must not hide a signature");
+        var profile=new SceneProfile{Timed=true,Daily=true};
+        string[] previous={"原早晨","午间 ☀","傍晚","原深夜"};
+        profile.Greetings=new[]{"新早晨","",new string('字',41),"新深夜"};
+        Check(!GreetingDraft.RestoreDisabled(profile,previous)&&profile.Greetings[1]=="","preserve ongoing edits while enabled");
+        profile.Timed=false;
+        Reject(profile.Validate,"unrecoverable disabled fields before repair");
+        Check(GreetingDraft.RestoreDisabled(profile,previous),"restore incomplete periods on disabling");
+        profile.Validate();
+        Check(profile.Greetings.SequenceEqual(new[]{"新早晨","午间 ☀","傍晚","新深夜"})&&profile.Daily&&!profile.Timed,
+            "only invalid periods restored, playback choice retained");
+        Check(!GreetingDraft.RestoreDisabled(profile,previous),"no change on valid entries");
+        profile.Greetings=new[]{"   ","line\nbreak",new string('A',40),"晚安"};
+        Check(GreetingDraft.RestoreDisabled(profile,new string[4]),"missing history falls back to defaults");
+        profile.Validate();
+        var defaults=new SceneProfile();
+        Check(profile.Greetings[0]==defaults.Greetings[0]&&profile.Greetings[1]==defaults.Greetings[1]&&
+            profile.Greetings[2]==new string('A',40)&&profile.Greetings[3]=="晚安","per-period defaults preserve valid edits");
     }
     static void Profile(string root){
         string file=Path.Combine(root,SceneProfile.FileName);
@@ -160,7 +197,7 @@ internal static class PolicyChecks {
         string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"policy-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try{
-            Greetings();Profile(root);Daily(root);Shuffle(root);StateFiles(root);
+            Greetings();DisabledGreetings();Profile(root);Daily(root);Shuffle(root);StateFiles(root);
             Console.WriteLine("PASS "+count+" local greeting, profile and playback policy checks.");
             return count;
         }finally{Directory.Delete(root,true);}

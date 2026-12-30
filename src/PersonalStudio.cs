@@ -13,6 +13,34 @@ using Microsoft.Win32;
 using S=global::Style;
 
 namespace NightCity.WelcomeDesk {
+internal static class GreetingDraft {
+    internal static bool Valid(string text){
+        return !String.IsNullOrWhiteSpace(text)&&WelcomeText.Accepts(text);
+    }
+    internal static void SetTimed(S draft,bool enabled){
+        draft.Personal.Timed=enabled;
+        if(enabled){
+            draft.Visible=true;
+            if(draft.HasInk)draft.Personal.PairText=true;
+        }else if(draft.Visible&&!draft.HasCaption){
+            // An empty fixed greeting is valid while hidden. Keep a recorded
+            // signature visible if it can still stand alone without text.
+            draft.Visible=false;
+        }
+    }
+    // Disabled fields must still pass SceneProfile.Validate on save or export.
+    // Restore only incomplete edits, leaving every valid new greeting intact.
+    internal static bool RestoreDisabled(SceneProfile profile,string[] previous){
+        if(profile.Timed)return false;
+        bool changed=false;
+        for(int i=0;i<profile.Greetings.Length;i++){
+            if(Valid(profile.Greetings[i]))continue;
+            profile.Greetings[i]=Valid(previous[i])?previous[i]:new SceneProfile().Greetings[i];
+            changed=true;
+        }
+        return changed;
+    }
+}
 internal sealed partial class Studio {
     readonly SceneLibrary scenes=new SceneLibrary(ShareHost.Root);
     readonly SignaturePad pad=new SignaturePad();
@@ -25,6 +53,7 @@ internal sealed partial class Studio {
         "为 Windows 上的 Codex 定制开屏。"
     };
     S draft;
+    readonly string[] lastGreetings=new string[4];
     int page;
     bool busy,binding;
     readonly Dictionary<string,BitmapSource> thumbs=new Dictionary<string,BitmapSource>();
@@ -99,8 +128,13 @@ internal sealed partial class Studio {
         Btn("Every").Click+=delegate{draft.Personal.Daily=false;PlaybackState();};
         Btn("Daily").Click+=delegate{draft.Personal.Daily=true;PlaybackState();};
         Box("Timed").Click+=delegate{
-            draft.Personal.Timed=Box("Timed").IsChecked==true;
-            if(draft.Personal.Timed){draft.Visible=true;if(draft.HasInk)draft.Personal.PairText=true;}
+            GreetingDraft.SetTimed(draft,Box("Timed").IsChecked==true);
+            if(GreetingDraft.RestoreDisabled(draft.Personal,lastGreetings)){
+                binding=true;
+                try{for(int i=0;i<4;i++)Find<TextBox>("Greeting"+i).Text=draft.Personal.Greetings[i];}
+                finally{binding=false;}
+                Note("已恢复未填写或无效的时段问候，其他修改已保留。");
+            }
             PlaybackState();InkState();
         };
         for(int i=0;i<4;i++){
@@ -108,6 +142,9 @@ internal sealed partial class Studio {
             edit.TextChanged+=delegate{
                 if(binding||draft==null)return;
                 draft.Personal.Greetings[k]=edit.Text;PlaybackState();
+            };
+            edit.LostKeyboardFocus+=delegate{
+                if(!binding&&draft!=null&&GreetingDraft.Valid(edit.Text))lastGreetings[k]=edit.Text;
             };
         }
         PanelAt("Sheet").Children.Add(pad);
@@ -144,7 +181,7 @@ internal sealed partial class Studio {
         Btn("ExportTheme").Click+=delegate{Export();};
         Btn("ImportTheme").Click+=delegate{LoadTheme(false);};
         Btn("Migrate").Click+=delegate{LoadTheme(true);};
-        Btn("CheckUpdate").Click+=delegate{Update();};
+        ConnectUpdate();
         Btn("OpenReleases").Click+=delegate{Visit(false);};
     }
     void OpenPersonal(int target){
@@ -159,7 +196,11 @@ internal sealed partial class Studio {
     void ReloadDraft(){
         binding=true;
         try{
-            for(int i=0;i<4;i++)Find<TextBox>("Greeting"+i).Text=draft.Personal.Greetings[i];
+            for(int i=0;i<4;i++){
+                string text=draft.Personal.Greetings[i];
+                lastGreetings[i]=GreetingDraft.Valid(text)?text:saved.Personal.Greetings[i];
+                Find<TextBox>("Greeting"+i).Text=text;
+            }
             pad.LoadInk(draft.Personal.Signature);Box("ShareInk").IsChecked=false;
             InkState();PlaybackState();
         }finally{binding=false;}
@@ -218,14 +259,16 @@ internal sealed partial class Studio {
         var grid=Find<UniformGrid>("Greetings");grid.Opacity=timed?1:.62;grid.IsEnabled=timed;
         bool valid=true;
         for(int i=0;i<4;i++){
-            string value=p.Greetings[i];bool ok=WelcomeText.Accepts(value)&&!String.IsNullOrWhiteSpace(value);
+            string value=p.Greetings[i];bool ok=GreetingDraft.Valid(value);
             if(!ok)valid=false;
             var b=Find<TextBox>("Greeting"+i);b.Foreground=Ink(ok?0xE5F1FFu:0xFFB295u);
             Label("Period"+i).Foreground=Ink(i==draft.Period?0xB8DEFFu:0xA9B9CFu);
         }
         Selected(Btn("Every"),!p.Daily);Selected(Btn("Daily"),p.Daily);
         var note=Label("GreetingInfo");note.Foreground=Ink(valid?0xACBFD6u:0xFFBAA0u);
-        note.Text=!valid?"请为每个时段保留 1 至 40 个字符。":!timed?"关闭分时问候时使用主面板的固定文字。":
+        note.Text=!valid?"请为每个时段保留 1 至 40 个字符。":
+            !timed&&!draft.Visible&&String.IsNullOrEmpty(draft.Text)?"固定文字为空，已隐藏欢迎语。可在主面板重新开启。":
+            !timed?"关闭分时问候时使用主面板的固定文字。":
             draft.HasInk&&!p.PairText?"当前仅显示签名。如需显示问候语，请在手写签名中开启「同时显示欢迎语」。":
             "当前时段   ·   "+draft.Greeting;
         note.TextTrimming=TextTrimming.CharacterEllipsis;
@@ -380,13 +423,6 @@ internal sealed partial class Studio {
             draft=loaded;ReloadDraft();Loading(false);ShowPage(0);
             Note("已载入设置。可返回预览或取消，保存后才会生效。");
         }catch(Exception e){Note(Failure(e),true);}
-        finally{Loading(false);}
-    }
-    async void Update(){
-        if(busy||draft==null)return;
-        var status=Label("UpdateState");status.Text="正在检查 GitHub 最新正式版…";Loading(true);
-        try{var found=await Task.Run(()=>ReleaseCheck.Latest());status.Text=ReleaseCheck.Describe(found,ReleaseCheck.Current);}
-        catch{status.Text="暂时无法连接 GitHub，请稍后再试或打开版本页。";}
         finally{Loading(false);}
     }
 }
